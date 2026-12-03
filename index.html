@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Convert px or vw into aspect-aware CSS min(vh, vw) values that stay exact at your design size and fit every screen."
+    />
+    <meta name="theme-color" content="#f4efe6" />
+    <title>minfit — px / vw to min(vh, vw) converter</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff5c00'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='monospace' font-size='23' font-weight='700' fill='%2315120d'%3Em()%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="converter.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#converter">Skip to converter</a>
+    <noscript>
+      <div class="noscript">This converter needs JavaScript to calculate its CSS values.</div>
+    </noscript>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="#top" aria-label="minfit home">
+          <span class="brand-mark" aria-hidden="true">m()</span>
+          <span class="brand-type">min<span>fit</span></span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a href="#converter">Converter</a>
+          <a href="#reference">Reference</a>
+          <a href="#formula">How it works</a>
+        </nav>
+
+        <span class="header-status">
+          <span class="status-dot" aria-hidden="true"></span>
+          Local &amp; offline
+        </span>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Aspect-aware CSS sizing</p>
+          <h1 id="hero-title">Convert once.<br /><span>Fit everywhere.</span></h1>
+          <p class="hero-lede">
+            Turn px or vw into a <code>min(vh, vw)</code> value that stays exact at
+            your design ratio and adapts gracefully to every other screen shape.
+          </p>
+          <div class="hero-chips" aria-label="Highlights">
+            <span class="hero-chip"><span class="chip-mark" aria-hidden="true"></span>Exact at design ratio</span>
+            <span class="hero-chip">Native CSS</span>
+            <span class="hero-chip">Zero dependencies</span>
+          </div>
+        </div>
+
+        <aside class="hero-visual" aria-hidden="true">
+          <div class="example-card example-card-primary">
+            <span class="example-label">CSS output</span>
+            <code>min(17.7778vh, 10vw)</code>
+            <p>10vw at 1920 × 1080</p>
+          </div>
+          <div class="example-card example-card-secondary">
+            <div class="example-row">
+              <span>At design size</span>
+              <strong>192px</strong>
+            </div>
+            <div class="example-row">
+              <span>On a short screen</span>
+              <strong>142.22px</strong>
+            </div>
+            <p>The smaller axis takes over.</p>
+          </div>
+        </aside>
+      </section>
+
+      <section class="workspace" id="converter" tabindex="-1" aria-label="Responsive unit converter">
+        <article class="panel converter-panel">
+          <header class="panel-head">
+            <div class="panel-title">
+              <span class="panel-index">01</span>
+              <div>
+                <h2>Convert</h2>
+                <p>Set your value and design canvas.</p>
+              </div>
+            </div>
+
+            <div class="unit-toggle" id="unitToggle" role="group" aria-label="Input unit">
+              <button type="button" data-unit-mode="px" aria-pressed="false">px</button>
+              <button type="button" data-unit-mode="vw" aria-pressed="true" class="is-active">vw</button>
+            </div>
+          </header>
+
+          <div class="panel-body converter-body">
+            <div class="value-field">
+              <div class="field-top">
+                <label for="valueInput">Input value</label>
+                <span class="scale-hint" id="scaleHint">1vw = 19.2px</span>
+              </div>
+              <div class="value-shell" id="valueShell">
+                <input
+                  id="valueInput"
+                  type="number"
+                  min="0.001"
+                  max="100000"
+                  step="any"
+                  inputmode="decimal"
+                  value="10"
+                  aria-describedby="valueHelp"
+                />
+                <span class="value-unit" id="valueUnit">vw</span>
+              </div>
+              <p class="field-help" id="valueHelp">At 1920px wide, 10vw renders as 192px.</p>
+            </div>
+
+            <div class="design-field">
+              <div class="field-top">
+                <span class="field-label" id="designLabel">Design size</span>
+                <span class="ratio-pill" title="Design aspect ratio">
+                  <span>Aspect</span>
+                  <strong id="ratioLabel">16:9</strong>
+                  <span id="ratioDecimal">1.7778</span>
+                </span>
+              </div>
+
+              <div class="preset-grid" role="group" aria-labelledby="designLabel">
+                <button type="button" class="preset-btn" data-design-w="1280" data-design-h="720" aria-pressed="false">
+                  <span>720p</span>
+                  <small>1280 × 720</small>
+                </button>
+                <button type="button" class="preset-btn is-active" data-design-w="1920" data-design-h="1080" aria-pressed="true">
+                  <span>1080p</span>
+                  <small>1920 × 1080</small>
+                </button>
+                <button type="button" class="preset-btn" data-design-w="2560" data-design-h="1440" aria-pressed="false">
+                  <span>1440p</span>
+                  <small>2560 × 1440</small>
+                </button>
+                <button type="button" class="preset-btn" data-design-w="3840" data-design-h="2160" aria-pressed="false">
+                  <span>4K</span>
+                  <small>3840 × 2160</small>
+                </button>
+              </div>
+
+              <div class="dimension-row">
+                <label class="dim-field" for="designWidth">
+                  <span>W</span>
+                  <input id="designWidth" type="number" min="1" max="3840" step="1" value="1920" aria-label="Design width in pixels" />
+                </label>
+                <span class="dim-x" aria-hidden="true">×</span>
+                <label class="dim-field" for="designHeight">
+                  <span>H</span>
+                  <input id="designHeight" type="number" min="1" max="2160" step="1" value="1080" aria-label="Design height in pixels" />
+                </label>
+                <span class="dim-unit">px</span>
+              </div>
+            </div>
+
+            <div class="output-card" id="outputCard">
+              <div class="output-head">
+                <span>CSS output</span>
+                <span class="output-css-badge">min()</span>
+              </div>
+              <code class="output-code" id="cssOutput" aria-live="polite"><span class="syntax-fn">min</span><span class="syntax-punct">(</span><span class="syntax-num">17.7778</span><span class="syntax-unit">vh</span><span class="syntax-punct">, </span><span class="syntax-num">10</span><span class="syntax-unit">vw</span><span class="syntax-punct">)</span></code>
+              <div class="output-foot">
+                <span class="output-meta">At <span id="outputDesignLabel">1920 × 1080</span> → <strong id="outputPixelSize">192px</strong></span>
+                <button class="copy-btn" id="copyButton" type="button">
+                  <svg class="icon-copy" viewBox="0 0 16 16" aria-hidden="true">
+                    <rect x="5.25" y="5.25" width="8" height="8" rx="1.5"></rect>
+                    <path d="M10.75 5.25v-1.5a1.5 1.5 0 0 0-1.5-1.5h-5.5a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5h1.5"></path>
+                  </svg>
+                  <svg class="icon-check" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="m3 8.25 3.1 3.1L13.25 4.2"></path>
+                  </svg>
+                  <span id="copyButtonText">Copy CSS</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="calc-note">
+              <span class="calc-icon" aria-hidden="true">ƒ</span>
+              <p id="calcText"><span class="math-token">10vw</span> × <span class="math-token">1.7778</span> = <span class="math-accent">17.7778vh</span> height term; width term stays <span class="math-token">10vw</span>.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel preview-panel">
+          <header class="panel-head">
+            <div class="panel-title">
+              <span class="panel-index">02</span>
+              <div>
+                <h2>Fit test</h2>
+                <p>See the same CSS respond to different screens.</p>
+              </div>
+            </div>
+            <span class="live-badge"><i aria-hidden="true"></i>Live CSS</span>
+          </header>
+
+          <div class="panel-body preview-body">
+            <div class="screen-controls">
+              <div class="screen-presets" role="group" aria-label="Preview viewport preset">
+                <button type="button" class="screen-chip is-active" data-screen-preset="design" aria-pressed="true">Design</button>
+                <button type="button" class="screen-chip" data-screen-preset="short" aria-pressed="false">Short</button>
+                <button type="button" class="screen-chip" data-screen-preset="ultrawide" aria-pressed="false">Ultra-wide</button>
+                <button type="button" class="screen-chip" data-screen-preset="portrait" aria-pressed="false">Portrait</button>
+                <button type="button" class="screen-chip" data-screen-preset="square" aria-pressed="false">Square</button>
+              </div>
+
+              <div class="screen-size-row">
+                <span class="screen-size-label">Viewport</span>
+                <label>
+                  <span class="sr-only">Preview viewport width in pixels</span>
+                  <input id="screenWidth" type="number" min="100" max="3840" step="1" value="1920" />
+                </label>
+                <span aria-hidden="true">×</span>
+                <label>
+                  <span class="sr-only">Preview viewport height in pixels</span>
+                  <input id="screenHeight" type="number" min="100" max="2160" step="1" value="1080" />
+                </label>
+                <span class="screen-size-unit">px</span>
+              </div>
+            </div>
+
+            <div class="browser-shell">
+              <div class="browser-top">
+                <span class="browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="browser-address">minfit / fit-test</span>
+                <span class="scale-badge" id="previewScale">—</span>
+              </div>
+              <div class="tester-stage" id="testerStage">
+                <div class="stage-glow" aria-hidden="true"></div>
+                <div class="preview-frame" id="previewFrameWrap">
+                  <iframe
+                    id="previewFrame"
+                    title="Scaled live preview of the generated responsive size"
+                    tabindex="-1"
+                    aria-hidden="true"
+                  ></iframe>
+                </div>
+                <div class="stage-message" id="stageMessage" hidden>Check the viewport values</div>
+              </div>
+            </div>
+
+            <div class="preview-metrics">
+              <div class="metric metric-primary">
+                <span class="metric-label">Rendered</span>
+                <strong id="previewRendered">192px</strong>
+                <small id="previewRenderedDetail">vh 192px · vw 192px</small>
+              </div>
+              <div class="metric">
+                <span class="metric-label">Controls</span>
+                <strong id="previewControl">Balanced</strong>
+                <small id="previewControlDetail">both axes equal</small>
+              </div>
+              <div class="metric">
+                <span class="metric-label">Viewport</span>
+                <strong id="previewAspect">16:9</strong>
+                <small id="previewDimensions">1920 × 1080</small>
+              </div>
+            </div>
+
+            <p class="preview-footnote">
+              <span class="info-mark" aria-hidden="true">i</span>
+              Scaled preview. Measurements are actual CSS pixels at the selected viewport.
+            </p>
+          </div>
+        </article>
+      </section>
+
+      <section class="reference" id="reference" aria-labelledby="reference-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Reference table</p>
+            <h2 id="reference-title">
+              Common screen presets
+              <span class="heading-badge" id="referenceAspect">16:9 landscape</span>
+            </h2>
+            <p class="section-lede" id="referenceIntro">
+              For a <strong>1920 × 1080</strong> design (1920 ÷ 1080 = <span>1.7778</span>):
+            </p>
+          </div>
+
+          <div class="ratio-readout" aria-label="Current design ratio">
+            <span>Design ratio</span>
+            <strong id="referenceRatio">1.7778</strong>
+            <small id="referenceFormula">1920 ÷ 1080</small>
+          </div>
+        </div>
+
+        <div class="table-shell">
+          <table class="reference-table">
+            <caption class="sr-only">
+              Common vw values, their exact pixel size at the selected design width, and the equivalent min(vh, vw) expression.
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Original vw</th>
+                <th scope="col">Exact pixel size <span>(at <span id="referenceWidth">1920</span>px)</span></th>
+                <th scope="col">Equivalent min(vh, vw)</th>
+              </tr>
+            </thead>
+            <tbody id="referenceRows">
+              <tr>
+                <td>1vw</td>
+                <td>19.2px</td>
+                <td><code>min(1.7778vh, 1vw)</code></td>
+              </tr>
+              <tr>
+                <td>2vw</td>
+                <td>38.4px</td>
+                <td><code>min(3.5556vh, 2vw)</code></td>
+              </tr>
+              <tr>
+                <td>5vw</td>
+                <td>96px</td>
+                <td><code>min(8.8889vh, 5vw)</code></td>
+              </tr>
+              <tr>
+                <td>10vw</td>
+                <td>192px</td>
+                <td><code>min(17.7778vh, 10vw)</code></td>
+              </tr>
+              <tr>
+                <td>25vw</td>
+                <td>480px</td>
+                <td><code>min(44.4444vh, 25vw)</code></td>
+              </tr>
+              <tr>
+                <td>50vw</td>
+                <td>960px</td>
+                <td><code>min(88.8889vh, 50vw)</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="reference-note">
+          <span class="info-mark" aria-hidden="true">i</span>
+          <span><strong>1280 × 720 and 1920 × 1080 share the same expressions</strong> because both are 16:9. The pixel values differ because vw follows each design width.</span>
+        </p>
+      </section>
+
+      <section class="method" id="formula" aria-labelledby="method-title">
+        <div class="method-heading">
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Method</p>
+          <h2 id="method-title">How the <span>math</span> works.</h2>
+        </div>
+
+        <div class="method-content">
+          <div class="method-steps">
+            <article class="method-step">
+              <span class="step-count">01</span>
+              <div>
+                <h3>Keep the width term</h3>
+                <p>A vw value stays in vw. At your design size, it is the exact width-derived measurement.</p>
+              </div>
+            </article>
+            <article class="method-step">
+              <span class="step-count">02</span>
+              <div>
+                <h3>Add a height cap</h3>
+                <p>Multiply by the design ratio to create the equivalent vh limit. It protects short or ultra-wide screens.</p>
+              </div>
+            </article>
+            <article class="method-step">
+              <span class="step-count">03</span>
+              <div>
+                <h3>Let min() decide</h3>
+                <p>The browser uses whichever term is smaller, so the result fits like a design frame kept with object-fit: contain.</p>
+              </div>
+            </article>
+          </div>
+
+          <div class="equation-panel">
+            <div class="equation-row">
+              <span>From vw</span>
+              <code>min((V × W/H)vh, Vvw)</code>
+            </div>
+            <div class="equation-row">
+              <span>From px</span>
+              <code>min((P/H × 100)vh, (P/W × 100)vw)</code>
+            </div>
+            <p>W/H is your design ratio. Coefficients are rounded slightly for readability.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-brand">
+        <span class="brand-mark brand-mark-small" aria-hidden="true">m()</span>
+        <div>
+          <strong>minfit</strong>
+          <p>Responsive sizing without the guesswork.</p>
+        </div>
+      </div>
+      <p class="footer-meta">Plain HTML, CSS &amp; JavaScript · Runs locally · No tracking</p>
+    </footer>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.25 3.1 3.1L13.25 4.2"></path></svg>
+      <span id="toastText">Copied to clipboard</span>
+    </div>
+  </body>
+</html>
