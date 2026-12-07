@@ -7,6 +7,8 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
+  var REM_BASE = 16;
+
   var COMMON_RATIOS = [
     { ratio: 21 / 9, label: "21:9" },
     { ratio: 16 / 9, label: "16:9" },
@@ -106,7 +108,7 @@
       value === null ||
       designWidth === null ||
       designHeight === null ||
-      (mode !== "px" && mode !== "vw")
+      (mode !== "px" && mode !== "vw" && mode !== "vh" && mode !== "rem")
     ) {
       return null;
     }
@@ -119,6 +121,14 @@
       vh = value * (designWidth / designHeight);
       vw = value;
       designPx = (value / 100) * designWidth;
+    } else if (mode === "vh") {
+      vh = value;
+      vw = value * (designHeight / designWidth);
+      designPx = (value / 100) * designHeight;
+    } else if (mode === "rem") {
+      designPx = value * REM_BASE;
+      vh = (designPx / designHeight) * 100;
+      vw = (designPx / designWidth) * 100;
     } else {
       vh = (value / designHeight) * 100;
       vw = (value / designWidth) * 100;
@@ -131,6 +141,7 @@
       designWidth: designWidth,
       designHeight: designHeight,
       designPx: designPx,
+      remBase: REM_BASE,
       vh: vh,
       vw: vw,
       ratio: designWidth / designHeight,
@@ -173,6 +184,7 @@
   }
 
   return {
+    REM_BASE: REM_BASE,
     convert: convert,
     atViewport: atViewport,
     getAspect: getAspect,

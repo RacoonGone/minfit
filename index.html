@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Convert px or vw into aspect-aware CSS min(vh, vw) values that stay exact at your design size and fit every screen."
+      content="Convert px, vw, vh, or rem into aspect-aware CSS min(vh, vw) values that stay exact at your design size and fit every screen."
     />
     <meta name="theme-color" content="#f4efe6" />
-    <title>minfit — px / vw to min(vh, vw) converter</title>
+    <title>minfit — px / vw / vh / rem to min(vh, vw) converter</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff5c00'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='monospace' font-size='23' font-weight='700' fill='%2315120d'%3Em()%3C/text%3E%3C/svg%3E"
@@ -49,8 +49,8 @@
           <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Aspect-aware CSS sizing</p>
           <h1 id="hero-title">Convert once.<br /><span>Fit everywhere.</span></h1>
           <p class="hero-lede">
-            Turn px or vw into a <code>min(vh, vw)</code> value that stays exact at
-            your design ratio and adapts gracefully to every other screen shape.
+            Turn px, vw, vh, or rem into a <code>min(vh, vw)</code> value that stays
+            exact at your design ratio and adapts gracefully to every other screen shape.
           </p>
           <div class="hero-chips" aria-label="Highlights">
             <span class="hero-chip"><span class="chip-mark" aria-hidden="true"></span>Exact at design ratio</span>
@@ -93,6 +93,8 @@
             <div class="unit-toggle" id="unitToggle" role="group" aria-label="Input unit">
               <button type="button" data-unit-mode="px" aria-pressed="false">px</button>
               <button type="button" data-unit-mode="vw" aria-pressed="true" class="is-active">vw</button>
+              <button type="button" data-unit-mode="vh" aria-pressed="false">vh</button>
+              <button type="button" data-unit-mode="rem" aria-pressed="false">rem</button>
             </div>
           </header>
 
@@ -277,7 +279,7 @@
           <div>
             <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Reference table</p>
             <h2 id="reference-title">
-              Common screen presets
+              Common values
               <span class="heading-badge" id="referenceAspect">16:9 landscape</span>
             </h2>
             <p class="section-lede" id="referenceIntro">
@@ -294,13 +296,13 @@
 
         <div class="table-shell">
           <table class="reference-table">
-            <caption class="sr-only">
+            <caption class="sr-only" id="referenceCaption">
               Common vw values, their exact pixel size at the selected design width, and the equivalent min(vh, vw) expression.
             </caption>
             <thead>
               <tr>
-                <th scope="col">Original vw</th>
-                <th scope="col">Exact pixel size <span>(at <span id="referenceWidth">1920</span>px)</span></th>
+                <th scope="col" id="referenceUnitHead">Original vw</th>
+                <th scope="col" id="referencePixelHead">Exact pixel size <span>(at 1920px)</span></th>
                 <th scope="col">Equivalent min(vh, vw)</th>
               </tr>
             </thead>
@@ -341,7 +343,7 @@
 
         <p class="reference-note">
           <span class="info-mark" aria-hidden="true">i</span>
-          <span><strong>1280 × 720 and 1920 × 1080 share the same expressions</strong> because both are 16:9. The pixel values differ because vw follows each design width.</span>
+          <span id="referenceNote"><strong>1280 × 720 and 1920 × 1080 share the same expressions</strong> because both are 16:9. The pixel values differ because vw follows each design width.</span>
         </p>
       </section>
 
@@ -356,15 +358,15 @@
             <article class="method-step">
               <span class="step-count">01</span>
               <div>
-                <h3>Keep the width term</h3>
-                <p>A vw value stays in vw. At your design size, it is the exact width-derived measurement.</p>
+                <h3>Anchor to the canvas</h3>
+                <p>px, vw, vh, and rem all resolve to a pixel size on your design canvas. That shared measurement keeps unit switching consistent.</p>
               </div>
             </article>
             <article class="method-step">
               <span class="step-count">02</span>
               <div>
-                <h3>Add a height cap</h3>
-                <p>Multiply by the design ratio to create the equivalent vh limit. It protects short or ultra-wide screens.</p>
+                <h3>Express both axes</h3>
+                <p>Write that pixel size as both a vh height cap and a vw width cap, using the design width and height.</p>
               </div>
             </article>
             <article class="method-step">
@@ -382,10 +384,18 @@
               <code>min((V × W/H)vh, Vvw)</code>
             </div>
             <div class="equation-row">
+              <span>From vh</span>
+              <code>min(Vvh, (V × H/W)vw)</code>
+            </div>
+            <div class="equation-row">
               <span>From px</span>
               <code>min((P/H × 100)vh, (P/W × 100)vw)</code>
             </div>
-            <p>W/H is your design ratio. Coefficients are rounded slightly for readability.</p>
+            <div class="equation-row">
+              <span>From rem</span>
+              <code>min((R × 16/H × 100)vh, (R × 16/W × 100)vw)</code>
+            </div>
+            <p>W/H is your design ratio and rem uses a 16px root. Coefficients are rounded slightly for readability.</p>
           </div>
         </div>
       </section>

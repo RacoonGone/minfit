@@ -45,6 +45,55 @@ test("converts px into the matching min(vh, vw) expression", () => {
   assert.equal(result.designPx, 100);
 });
 
+test("converts vh into the matching min(vh, vw) expression", () => {
+  const result = converter.convert({
+    ...DESIGN,
+    mode: "vh",
+    value: 10
+  });
+
+  assert.ok(result);
+  assert.equal(result.expression, "min(10vh, 5.625vw)");
+  assert.equal(converter.formatNumber(result.designPx, 4), "108");
+
+  const designViewport = converter.atViewport(result, 1920, 1080);
+  assert.equal(designViewport.control, "balanced");
+  assert.equal(converter.formatNumber(designViewport.rendered, 2), "108");
+});
+
+test("converts rem using a 16px root and the design canvas", () => {
+  const result = converter.convert({
+    ...DESIGN,
+    mode: "rem",
+    value: 2
+  });
+
+  assert.ok(result);
+  assert.equal(converter.REM_BASE, 16);
+  assert.equal(result.remBase, 16);
+  assert.equal(result.designPx, 32);
+  assert.equal(result.expression, "min(2.963vh, 1.6667vw)");
+  assert.equal(converter.formatNumber(result.designPx, 4), "32");
+});
+
+test("rem conversions depend on the design dimensions", () => {
+  const hd = converter.convert({
+    mode: "rem",
+    value: 1,
+    designWidth: 1280,
+    designHeight: 720
+  });
+  const fullHd = converter.convert({
+    mode: "rem",
+    value: 1,
+    designWidth: 1920,
+    designHeight: 1080
+  });
+
+  assert.equal(hd.expression, "min(2.2222vh, 1.25vw)");
+  assert.equal(fullHd.expression, "min(1.4815vh, 0.8333vw)");
+});
+
 test("1280x720 and 1920x1080 share vw expressions", () => {
   const hd = converter.convert({
     mode: "vw",

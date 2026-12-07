@@ -53,7 +53,10 @@
     referenceIntro: $("#referenceIntro"),
     referenceRatio: $("#referenceRatio"),
     referenceFormula: $("#referenceFormula"),
-    referenceWidth: $("#referenceWidth"),
+    referenceUnitHead: $("#referenceUnitHead"),
+    referencePixelHead: $("#referencePixelHead"),
+    referenceCaption: $("#referenceCaption"),
+    referenceNote: $("#referenceNote"),
     referenceRows: $("#referenceRows"),
     toast: $("#toast"),
     toastText: $("#toastText")
@@ -66,7 +69,32 @@
     square: { width: 1080, height: 1080 }
   };
 
-  var TABLE_SAMPLES = [1, 2, 5, 10, 25, 50];
+  var TABLE_SAMPLES = {
+    px: [16, 24, 32, 48, 64, 100],
+    vw: [1, 2, 5, 10, 25, 50],
+    vh: [1, 2, 5, 10, 25, 50],
+    rem: [0.5, 1, 1.5, 2, 3, 4]
+  };
+
+  var MODE_LABELS = {
+    px: "Input value in design pixels",
+    vw: "Input value in viewport width units",
+    vh: "Input value in viewport height units",
+    rem: "Input value in root em units"
+  };
+
+  var REFERENCE_NOTES = {
+    vw:
+      "<strong>1280 × 720 and 1920 × 1080 share the same expressions</strong> because both are 16:9. The pixel values differ because vw follows each design width.",
+    vh:
+      "<strong>vh keeps the height term exact.</strong> The width cap is the height term scaled by the design ratio, so 16:9 canvases share expressions while pixel values follow each design height.",
+    px:
+      "<strong>Pixel inputs are anchored to the design canvas.</strong> Changing the width or height redistributes the same pixel size between the vh and vw terms.",
+    rem:
+      "<strong>1rem is treated as 16px.</strong> The pixel result is then mapped onto the design canvas, so changing the design size changes the coefficients, not the rem basis."
+  };
+
+  var DESIGN_STORAGE_KEY = "minfit.design";
 
   var PREVIEW_DOCUMENT = [
     "<!doctype html>",
@@ -136,6 +164,7 @@
     preview: null,
     previewReady: false,
     expression: "",
+    savedDesign: null,
     copyTimer: null,
     toastTimer: null
   };
@@ -193,6 +222,85 @@
     };
   }
 
+  function isInputRangeValue(input, value) {
+    var min = input.min === "" ? -Infinity : Number(input.min);
+    var max = input.max === "" ? Infinity : Number(input.max);
+    return Number.isFinite(value) && value >= min && value <= max;
+  }
+
+  function designPixels(value, mode, design) {
+    if (mode === "vw") {
+      return (value / 100) * design.width;
+    }
+    if (mode === "vh") {
+      return (value / 100) * design.height;
+    }
+    if (mode === "rem") {
+      return value * converter.REM_BASE;
+    }
+    return value;
+  }
+
+  function designValue(pixels, mode, design) {
+    if (mode === "vw") {
+      return (pixels / design.width) * 100;
+    }
+    if (mode === "vh") {
+      return (pixels / design.height) * 100;
+    }
+    if (mode === "rem") {
+      return pixels / converter.REM_BASE;
+    }
+    return pixels;
+  }
+
+  function loadSavedDesign() {
+    try {
+      var raw = window.localStorage.getItem(DESIGN_STORAGE_KEY);
+
+      if (!raw) {
+        return null;
+      }
+
+      var saved = JSON.parse(raw);
+      var width = Number(saved.width);
+      var height = Number(saved.height);
+
+      if (
+        !isInputRangeValue(elements.designWidth, width) ||
+        !isInputRangeValue(elements.designHeight, height)
+      ) {
+        return null;
+      }
+
+      return { width: width, height: height };
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function persistDesign(design) {
+    if (!design) {
+      return;
+    }
+
+    var serialized = JSON.stringify({
+      width: design.width,
+      height: design.height
+    });
+
+    if (serialized === state.savedDesign) {
+      return;
+    }
+
+    try {
+      window.localStorage.setItem(DESIGN_STORAGE_KEY, serialized);
+      state.savedDesign = serialized;
+    } catch (error) {
+      // Storage can be unavailable; the converter still works for this session.
+    }
+  }
+
   function formatInputValue(value) {
     var absolute = Math.abs(value);
     var decimals = absolute >= 1000 ? 2 : absolute >= 1 ? 4 : 6;
@@ -218,7 +326,7 @@
     elements.valueUnit.textContent = state.mode;
     elements.valueInput.setAttribute(
       "aria-label",
-      state.mode === "vw" ? "Input value in viewport width units" : "Input value in pixels"
+      MODE_LABELS[state.mode] || MODE_LABELS.px
     );
   }
 
@@ -241,11 +349,28 @@
     if (design) {
       elements.ratioLabel.textContent = design.aspect.label;
       elements.ratioDecimal.textContent = converter.formatNumber(design.aspect.ratio, 4);
-      elements.scaleHint.textContent = "1vw = " + converter.formatNumber(design.width / 100, 4) + "px";
+
+      if (state.mode === "vw") {
+        elements.scaleHint.textContent =
+          "1vw = " + converter.formatNumber(design.width / 100, 4) + "px";
+      } else if (state.mode === "vh") {
+        elements.scaleHint.textContent =
+          "1vh = " + converter.formatNumber(design.height / 100, 4) + "px";
+      } else if (state.mode === "rem") {
+        elements.scaleHint.textContent = "1rem = " + converter.REM_BASE + "px";
+      } else {
+        elements.scaleHint.textContent =
+          "@ " +
+          formatMeasurement(design.width) +
+          " × " +
+          formatMeasurement(design.height) +
+          "px";
+      }
     } else {
       elements.ratioLabel.textContent = "—";
       elements.ratioDecimal.textContent = "Check size";
-      elements.scaleHint.textContent = "1vw = —";
+      elements.scaleHint.textContent =
+        state.mode === "rem" ? "1rem = " + converter.REM_BASE + "px" : "1" + state.mode + " = —";
     }
 
     return activePreset;
@@ -324,6 +449,53 @@
         "vh</span> height term; width term stays <span class=\"math-token\">" +
         converter.formatCoefficient(conversion.vw) +
         "vw</span>.";
+    } else if (conversion.mode === "vh") {
+      elements.valueHelp.textContent =
+        "At " +
+        formatMeasurement(design.height) +
+        "px tall, " +
+        converter.formatCoefficient(conversion.value) +
+        "vh renders as " +
+        converter.formatNumber(conversion.designPx, 4) +
+        "px.";
+      elements.calcText.innerHTML =
+        '<span class="math-token">' +
+        converter.formatCoefficient(conversion.value) +
+        "vh</span> × <span class=\"math-token\">" +
+        converter.formatNumber(design.height / design.width, 4) +
+        '</span> = <span class="math-accent">' +
+        converter.formatCoefficient(conversion.vw) +
+        "vw</span> width term; height term stays <span class=\"math-token\">" +
+        converter.formatCoefficient(conversion.vh) +
+        "vh</span>.";
+    } else if (conversion.mode === "rem") {
+      elements.valueHelp.textContent =
+        converter.formatCoefficient(conversion.value) +
+        "rem = " +
+        converter.formatNumber(conversion.designPx, 4) +
+        "px at a " +
+        converter.REM_BASE +
+        "px root, mapped to " +
+        converter.formatCoefficient(conversion.vw) +
+        "vw and " +
+        converter.formatCoefficient(conversion.vh) +
+        "vh.";
+      elements.calcText.innerHTML =
+        '<span class="math-token">' +
+        converter.formatCoefficient(conversion.value) +
+        'rem</span> × <span class="math-token">' +
+        converter.REM_BASE +
+        'px</span> = <span class="math-token">' +
+        converter.formatNumber(conversion.designPx, 4) +
+        'px</span>; ÷ <span class="math-token">' +
+        formatMeasurement(design.height) +
+        'px</span> × 100 = <span class="math-accent">' +
+        converter.formatCoefficient(conversion.vh) +
+        "vh</span>; ÷ <span class=\"math-token\">" +
+        formatMeasurement(design.width) +
+        'px</span> × 100 = <span class="math-accent">' +
+        converter.formatCoefficient(conversion.vw) +
+        "vw</span>.";
     } else {
       elements.valueHelp.textContent =
         converter.formatNumber(conversion.value, 4) +
@@ -347,15 +519,37 @@
     }
   }
 
+  function referencePixelHeadMarkup(mode, design) {
+    if (mode === "vw") {
+      return "Exact pixel size <span>(at " + formatMeasurement(design.width) + "px)</span>";
+    }
+    if (mode === "vh") {
+      return "Exact pixel size <span>(at " + formatMeasurement(design.height) + "px)</span>";
+    }
+    if (mode === "rem") {
+      return "Exact pixel size <span>(" + converter.REM_BASE + "px root)</span>";
+    }
+    return "Exact pixel size <span>(design px)</span>";
+  }
+
   function renderReference(design, conversion) {
+    var mode = state.mode;
+    var samples = TABLE_SAMPLES[mode] || TABLE_SAMPLES.vw;
+
     elements.referenceRows.textContent = "";
+    elements.referenceUnitHead.textContent = "Original " + mode;
+    elements.referenceCaption.textContent =
+      "Common " +
+      mode +
+      " values, their exact pixel size at the selected design size, and the equivalent min(vh, vw) expression.";
+    elements.referenceNote.innerHTML = REFERENCE_NOTES[mode] || REFERENCE_NOTES.vw;
 
     if (!design) {
       elements.referenceAspect.textContent = "—";
       elements.referenceIntro.textContent = "Enter a valid design width and height to update this table.";
       elements.referenceRatio.textContent = "—";
       elements.referenceFormula.textContent = "—";
-      elements.referenceWidth.textContent = "—";
+      elements.referencePixelHead.innerHTML = "Exact pixel size <span>(check design)</span>";
 
       var invalidRow = document.createElement("tr");
       var invalidCell = document.createElement("td");
@@ -382,14 +576,14 @@
     elements.referenceRatio.textContent = converter.formatNumber(design.aspect.ratio, 4);
     elements.referenceFormula.textContent =
       formatMeasurement(design.width) + " ÷ " + formatMeasurement(design.height);
-    elements.referenceWidth.textContent = formatMeasurement(design.width);
+    elements.referencePixelHead.innerHTML = referencePixelHeadMarkup(mode, design);
 
-    var currentVw = conversion ? conversion.vw : null;
+    var currentValue = conversion ? conversion.value : null;
     var fragment = document.createDocumentFragment();
 
-    TABLE_SAMPLES.forEach(function (sample) {
+    samples.forEach(function (sample) {
       var rowConversion = converter.convert({
-        mode: "vw",
+        mode: mode,
         value: sample,
         designWidth: design.width,
         designHeight: design.height
@@ -401,14 +595,17 @@
 
       var row = document.createElement("tr");
       var isCurrent =
-        currentVw !== null && Math.abs(currentVw - sample) <= 0.0005;
+        conversion !== null &&
+        conversion.mode === mode &&
+        currentValue !== null &&
+        Math.abs(currentValue - sample) <= 0.0005;
 
       if (isCurrent) {
         row.className = "is-current";
       }
 
-      var vwCell = document.createElement("td");
-      vwCell.textContent = sample + "vw";
+      var unitCell = document.createElement("td");
+      unitCell.textContent = converter.formatCoefficient(sample) + mode;
 
       var pxCell = document.createElement("td");
       pxCell.textContent = converter.formatNumber(rowConversion.designPx, 4) + "px";
@@ -418,7 +615,7 @@
       code.textContent = rowConversion.expression;
       expressionCell.appendChild(code);
 
-      row.appendChild(vwCell);
+      row.appendChild(unitCell);
       row.appendChild(pxCell);
       row.appendChild(expressionCell);
       fragment.appendChild(row);
@@ -607,6 +804,7 @@
 
     var design = readDesign();
     updateDesignUI(design);
+    persistDesign(design);
 
     var conversion = design
       ? converter.convert({
@@ -623,7 +821,7 @@
   }
 
   function switchMode(nextMode) {
-    if (nextMode === state.mode) {
+    if (nextMode === state.mode || !MODE_LABELS[nextMode]) {
       return;
     }
 
@@ -631,11 +829,8 @@
     var design = readDesign();
 
     if (currentValue !== null && design) {
-      if (state.mode === "vw") {
-        elements.valueInput.value = formatInputValue((currentValue / 100) * design.width);
-      } else {
-        elements.valueInput.value = formatInputValue((currentValue / design.width) * 100);
-      }
+      var pixels = designPixels(currentValue, state.mode, design);
+      elements.valueInput.value = formatInputValue(designValue(pixels, nextMode, design));
     }
 
     state.mode = nextMode;
@@ -781,6 +976,13 @@
   }
 
   function init() {
+    var savedDesign = loadSavedDesign();
+
+    if (savedDesign) {
+      elements.designWidth.value = savedDesign.width;
+      elements.designHeight.value = savedDesign.height;
+    }
+
     mountPreview();
     bindEvents();
     render();
