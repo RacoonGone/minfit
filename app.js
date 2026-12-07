@@ -28,6 +28,10 @@
     ratioLabel: $("#ratioLabel"),
     ratioDecimal: $("#ratioDecimal"),
     designPresetButtons: $$("[data-design-w]"),
+    savePresetButton: $("#savePresetButton"),
+    customPresetSection: $("#customPresetSection"),
+    customPresetList: $("#customPresetList"),
+    customPresetCount: $("#customPresetCount"),
     outputCard: $("#outputCard"),
     cssOutput: $("#cssOutput"),
     outputDesignLabel: $("#outputDesignLabel"),
@@ -95,6 +99,8 @@
   };
 
   var DESIGN_STORAGE_KEY = "minfit.design";
+  var CUSTOM_PRESETS_STORAGE_KEY = "minfit.designPresets";
+  var MAX_CUSTOM_PRESETS = 8;
 
   var PREVIEW_DOCUMENT = [
     "<!doctype html>",
@@ -165,6 +171,7 @@
     previewReady: false,
     expression: "",
     savedDesign: null,
+    customPresets: [],
     copyTimer: null,
     toastTimer: null
   };
@@ -301,6 +308,72 @@
     }
   }
 
+  function presetKey(width, height) {
+    return width + "x" + height;
+  }
+
+  function loadSavedPresets() {
+    try {
+      var raw = window.localStorage.getItem(CUSTOM_PRESETS_STORAGE_KEY);
+
+      if (!raw) {
+        return [];
+      }
+
+      var saved = JSON.parse(raw);
+
+      if (!Array.isArray(saved)) {
+        return [];
+      }
+
+      var seen = {};
+      var presets = [];
+
+      saved.some(function (item) {
+        if (!item || typeof item !== "object") {
+          return false;
+        }
+
+        var width = Number(item.width);
+        var height = Number(item.height);
+
+        if (
+          !isInputRangeValue(elements.designWidth, width) ||
+          !isInputRangeValue(elements.designHeight, height)
+        ) {
+          return false;
+        }
+
+        var key = presetKey(width, height);
+
+        if (seen[key]) {
+          return false;
+        }
+
+        seen[key] = true;
+        presets.push({ width: width, height: height });
+
+        return presets.length >= MAX_CUSTOM_PRESETS;
+      });
+
+      return presets;
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function persistCustomPresets() {
+    try {
+      window.localStorage.setItem(
+        CUSTOM_PRESETS_STORAGE_KEY,
+        JSON.stringify(state.customPresets)
+      );
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
   function formatInputValue(value) {
     var absolute = Math.abs(value);
     var decimals = absolute >= 1000 ? 2 : absolute >= 1 ? 4 : 6;
@@ -346,6 +419,8 @@
       }
     });
 
+    elements.savePresetButton.disabled = !design;
+
     if (design) {
       elements.ratioLabel.textContent = design.aspect.label;
       elements.ratioDecimal.textContent = converter.formatNumber(design.aspect.ratio, 4);
@@ -374,6 +449,79 @@
     }
 
     return activePreset;
+  }
+
+  function formatPresetLabel(preset) {
+    return formatMeasurement(preset.width) + " × " + formatMeasurement(preset.height);
+  }
+
+  function designMatchesPreset(design, preset) {
+    return (
+      Boolean(design) &&
+      design.width === preset.width &&
+      design.height === preset.height
+    );
+  }
+
+  function isBuiltInPreset(design) {
+    return elements.designPresetButtons.some(function (button) {
+      return (
+        design.width === Number(button.getAttribute("data-design-w")) &&
+        design.height === Number(button.getAttribute("data-design-h"))
+      );
+    });
+  }
+
+  function renderCustomPresets(design) {
+    elements.customPresetList.textContent = "";
+    elements.customPresetSection.hidden = state.customPresets.length === 0;
+    elements.customPresetCount.textContent =
+      state.customPresets.length + " / " + MAX_CUSTOM_PRESETS;
+
+    if (state.customPresets.length === 0) {
+      return;
+    }
+
+    var fragment = document.createDocumentFragment();
+
+    state.customPresets.forEach(function (preset, index) {
+      var label = formatPresetLabel(preset);
+      var active = designMatchesPreset(design, preset);
+      var item = document.createElement("div");
+      item.className = "custom-preset" + (active ? " is-active" : "");
+
+      var selectButton = document.createElement("button");
+      selectButton.type = "button";
+      selectButton.className = "custom-preset-select";
+      selectButton.setAttribute("data-custom-preset-index", String(index));
+      selectButton.setAttribute("aria-pressed", active ? "true" : "false");
+      selectButton.setAttribute("aria-label", "Use design size " + label);
+      selectButton.title = "Use " + label;
+
+      var labelText = document.createElement("span");
+      labelText.textContent = label;
+
+      var ratioText = document.createElement("small");
+      var aspect = converter.getAspect(preset.width, preset.height);
+      ratioText.textContent = aspect ? aspect.label : "";
+
+      selectButton.appendChild(labelText);
+      selectButton.appendChild(ratioText);
+
+      var removeButton = document.createElement("button");
+      removeButton.type = "button";
+      removeButton.className = "custom-preset-remove";
+      removeButton.setAttribute("data-custom-preset-remove", String(index));
+      removeButton.setAttribute("aria-label", "Remove " + label + " preset");
+      removeButton.title = "Remove preset";
+      removeButton.textContent = "×";
+
+      item.appendChild(selectButton);
+      item.appendChild(removeButton);
+      fragment.appendChild(item);
+    });
+
+    elements.customPresetList.appendChild(fragment);
   }
 
   function outputMarkup(conversion) {
@@ -804,6 +952,7 @@
 
     var design = readDesign();
     updateDesignUI(design);
+    renderCustomPresets(design);
     persistDesign(design);
 
     var conversion = design
@@ -900,6 +1049,74 @@
     render();
   }
 
+  function saveCurrentPreset() {
+    var design = readDesign();
+
+    if (!design) {
+      showToast("Set a valid design size first");
+      return;
+    }
+
+    var alreadySaved =
+      isBuiltInPreset(design) ||
+      state.customPresets.some(function (preset) {
+        return designMatchesPreset(design, preset);
+      });
+
+    if (alreadySaved) {
+      showToast("That design size is already a preset");
+      return;
+    }
+
+    if (state.customPresets.length >= MAX_CUSTOM_PRESETS) {
+      showToast("Preset limit reached — remove one first");
+      return;
+    }
+
+    state.customPresets.push({
+      width: design.width,
+      height: design.height
+    });
+
+    var stored = persistCustomPresets();
+    render();
+    showToast(
+      stored
+        ? "Saved " + formatPresetLabel(design) + " preset"
+        : "Preset added for this session — local storage unavailable"
+    );
+  }
+
+  function selectCustomPreset(index) {
+    var preset = state.customPresets[index];
+
+    if (!preset) {
+      return;
+    }
+
+    elements.designWidth.value = preset.width;
+    elements.designHeight.value = preset.height;
+    render();
+  }
+
+  function removeCustomPreset(index) {
+    var preset = state.customPresets[index];
+
+    if (!preset) {
+      return;
+    }
+
+    state.customPresets.splice(index, 1);
+
+    var stored = persistCustomPresets();
+    render();
+    showToast(
+      stored
+        ? "Removed " + formatPresetLabel(preset) + " preset"
+        : "Preset removed for this session"
+    );
+  }
+
   function handleScreenPreset(button) {
     var key = button.getAttribute("data-screen-preset");
     var dimensions;
@@ -951,6 +1168,23 @@
       });
     });
 
+    elements.savePresetButton.addEventListener("click", saveCurrentPreset);
+
+    elements.customPresetList.addEventListener("click", function (event) {
+      var removeButton = event.target.closest("[data-custom-preset-remove]");
+
+      if (removeButton) {
+        removeCustomPreset(Number(removeButton.getAttribute("data-custom-preset-remove")));
+        return;
+      }
+
+      var selectButton = event.target.closest("[data-custom-preset-index]");
+
+      if (selectButton) {
+        selectCustomPreset(Number(selectButton.getAttribute("data-custom-preset-index")));
+      }
+    });
+
     elements.screenPresetButtons.forEach(function (button) {
       button.addEventListener("click", function () {
         handleScreenPreset(button);
@@ -982,6 +1216,8 @@
       elements.designWidth.value = savedDesign.width;
       elements.designHeight.value = savedDesign.height;
     }
+
+    state.customPresets = loadSavedPresets();
 
     mountPreview();
     bindEvents();

@@ -161,6 +161,27 @@
                 </label>
                 <span class="dim-unit">px</span>
               </div>
+
+              <div class="preset-save-row">
+                <button type="button" class="save-preset-btn" id="savePresetButton">
+                  <span class="save-preset-icon" aria-hidden="true">+</span>
+                  Save current size
+                </button>
+                <span class="preset-save-hint">Saved locally</span>
+              </div>
+
+              <div class="custom-presets" id="customPresetSection" hidden>
+                <div class="custom-presets-head">
+                  <span class="field-label">Your presets</span>
+                  <span class="custom-preset-count" id="customPresetCount">0 / 8</span>
+                </div>
+                <div
+                  class="custom-preset-list"
+                  id="customPresetList"
+                  role="group"
+                  aria-label="Your saved design presets"
+                ></div>
+              </div>
             </div>
 
             <div class="output-card" id="outputCard">
