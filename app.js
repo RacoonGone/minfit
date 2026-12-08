@@ -38,6 +38,7 @@
     outputPixelSize: $("#outputPixelSize"),
     copyButton: $("#copyButton"),
     copyButtonText: $("#copyButtonText"),
+    calcNote: $("#calcNote"),
     calcText: $("#calcText"),
     screenWidth: $("#screenWidth"),
     screenHeight: $("#screenHeight"),
@@ -62,6 +63,12 @@
     referenceCaption: $("#referenceCaption"),
     referenceNote: $("#referenceNote"),
     referenceRows: $("#referenceRows"),
+    settingsButton: $("#settingsButton"),
+    settingsDialog: $("#settingsDialog"),
+    themeChoiceButtons: $$("[data-theme-choice]"),
+    defaultUnitButtons: $$("[data-default-unit]"),
+    showCalculationToggle: $("#showCalculationToggle"),
+    resetSettingsButton: $("#resetSettingsButton"),
     toast: $("#toast"),
     toastText: $("#toastText")
   };
@@ -100,7 +107,17 @@
 
   var DESIGN_STORAGE_KEY = "minfit.design";
   var CUSTOM_PRESETS_STORAGE_KEY = "minfit.designPresets";
+  var SETTINGS_STORAGE_KEY = "minfit.settings";
   var MAX_CUSTOM_PRESETS = 8;
+  var DEFAULT_SETTINGS = {
+    theme: "light",
+    defaultUnit: "vw",
+    showCalculation: true
+  };
+  var systemThemeQuery =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-color-scheme: dark)")
+      : null;
 
   var PREVIEW_DOCUMENT = [
     "<!doctype html>",
@@ -109,9 +126,19 @@
     '<meta charset="utf-8">',
     "<style>",
     ":root {",
+    "  color-scheme: light;",
     "  --test-size: 0px;",
     "  --accent-rgb: 244, 83, 0;",
     "  --accent: #f45300;",
+    "  --preview-bg: #fbf7f0;",
+    "  --preview-grid: rgba(21, 18, 13, 0.055);",
+    "  --preview-guide: rgba(21, 18, 13, 0.1);",
+    "}",
+    ':root[data-theme="dark"] {',
+    "  color-scheme: dark;",
+    "  --preview-bg: #1b1611;",
+    "  --preview-grid: rgba(243, 234, 220, 0.06);",
+    "  --preview-guide: rgba(243, 234, 220, 0.13);",
     "}",
     ':root[data-control="vh"] { --accent-rgb: 98, 69, 199; --accent: #6245c7; }',
     ':root[data-control="vw"] { --accent-rgb: 8, 107, 74; --accent: #086b4a; }',
@@ -121,14 +148,14 @@
     "  position: relative;",
     "  display: grid;",
     "  place-items: center;",
-    "  background: #fbf7f0;",
+    "  background: var(--preview-bg);",
     "}",
     "body::before {",
     "  position: absolute;",
     "  inset: 0;",
     "  background-image:",
-    "    linear-gradient(rgba(21, 18, 13, 0.055) 1px, transparent 1px),",
-    "    linear-gradient(90deg, rgba(21, 18, 13, 0.055) 1px, transparent 1px);",
+    "    linear-gradient(var(--preview-grid) 1px, transparent 1px),",
+    "    linear-gradient(90deg, var(--preview-grid) 1px, transparent 1px);",
     "  background-size: 5% 5%;",
     "  content: \"\";",
     "  pointer-events: none;",
@@ -136,7 +163,7 @@
     ".guide {",
     "  position: absolute;",
     "  z-index: 1;",
-    "  background: rgba(21, 18, 13, 0.1);",
+    "  background: var(--preview-guide);",
     "  pointer-events: none;",
     "}",
     ".guide-x { top: 50%; right: 0; left: 0; height: 1px; }",
@@ -172,6 +199,12 @@
     expression: "",
     savedDesign: null,
     customPresets: [],
+    settings: {
+      theme: DEFAULT_SETTINGS.theme,
+      defaultUnit: DEFAULT_SETTINGS.defaultUnit,
+      showCalculation: DEFAULT_SETTINGS.showCalculation
+    },
+    resolvedTheme: DEFAULT_SETTINGS.theme,
     copyTimer: null,
     toastTimer: null
   };
@@ -374,6 +407,110 @@
     }
   }
 
+  function loadSettings() {
+    var settings = {
+      theme: DEFAULT_SETTINGS.theme,
+      defaultUnit: DEFAULT_SETTINGS.defaultUnit,
+      showCalculation: DEFAULT_SETTINGS.showCalculation
+    };
+
+    try {
+      var raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+
+      if (!raw) {
+        return settings;
+      }
+
+      var saved = JSON.parse(raw);
+
+      if (!saved || typeof saved !== "object") {
+        return settings;
+      }
+
+      if (
+        saved.theme === "light" ||
+        saved.theme === "dark" ||
+        saved.theme === "system"
+      ) {
+        settings.theme = saved.theme;
+      }
+
+      if (
+        saved.defaultUnit === "px" ||
+        saved.defaultUnit === "vw" ||
+        saved.defaultUnit === "vh" ||
+        saved.defaultUnit === "rem"
+      ) {
+        settings.defaultUnit = saved.defaultUnit;
+      }
+
+      if (typeof saved.showCalculation === "boolean") {
+        settings.showCalculation = saved.showCalculation;
+      }
+
+      return settings;
+    } catch (error) {
+      return settings;
+    }
+  }
+
+  function persistSettings() {
+    try {
+      window.localStorage.setItem(
+        SETTINGS_STORAGE_KEY,
+        JSON.stringify({
+          theme: state.settings.theme,
+          defaultUnit: state.settings.defaultUnit,
+          showCalculation: state.settings.showCalculation
+        })
+      );
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function resolveTheme(choice) {
+    if (choice === "system") {
+      return systemThemeQuery && systemThemeQuery.matches ? "dark" : "light";
+    }
+
+    return choice === "dark" ? "dark" : "light";
+  }
+
+  function handleSystemThemeChange() {
+    if (state.settings.theme === "system") {
+      applyTheme();
+    }
+  }
+
+  function bindSystemThemeListener() {
+    if (!systemThemeQuery) {
+      return;
+    }
+
+    if (typeof systemThemeQuery.addEventListener === "function") {
+      systemThemeQuery.addEventListener("change", handleSystemThemeChange);
+    } else if (typeof systemThemeQuery.addListener === "function") {
+      systemThemeQuery.addListener(handleSystemThemeChange);
+    }
+  }
+
+  function applyTheme() {
+    var resolved = resolveTheme(state.settings.theme);
+    state.resolvedTheme = resolved;
+
+    document.documentElement.setAttribute("data-theme", resolved);
+    document.documentElement.setAttribute("data-theme-choice", state.settings.theme);
+
+    var themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) {
+      themeColor.setAttribute("content", resolved === "dark" ? "#18130e" : "#f4efe6");
+    }
+
+    updatePreviewTheme();
+  }
+
   function formatInputValue(value) {
     var absolute = Math.abs(value);
     var decimals = absolute >= 1000 ? 2 : absolute >= 1 ? 4 : 6;
@@ -401,6 +538,23 @@
       "aria-label",
       MODE_LABELS[state.mode] || MODE_LABELS.px
     );
+  }
+
+  function updateSettingsUI() {
+    elements.themeChoiceButtons.forEach(function (button) {
+      var active = button.getAttribute("data-theme-choice") === state.settings.theme;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+
+    elements.defaultUnitButtons.forEach(function (button) {
+      var active = button.getAttribute("data-default-unit") === state.settings.defaultUnit;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+
+    elements.showCalculationToggle.checked = state.settings.showCalculation;
+    elements.calcNote.hidden = !state.settings.showCalculation;
   }
 
   function updateDesignUI(design) {
@@ -891,6 +1045,20 @@
     window.requestAnimationFrame(layoutPreview);
   }
 
+  function updatePreviewTheme() {
+    if (!state.previewReady) {
+      return;
+    }
+
+    var frameDocument = elements.previewFrame.contentDocument;
+
+    if (!frameDocument || !frameDocument.documentElement) {
+      return;
+    }
+
+    frameDocument.documentElement.setAttribute("data-theme", state.resolvedTheme);
+  }
+
   function updatePreviewFrame() {
     if (!state.previewReady) {
       return;
@@ -903,6 +1071,7 @@
     }
 
     var root = frameDocument.documentElement;
+    root.setAttribute("data-theme", state.resolvedTheme);
 
     if (!state.conversion || !state.preview) {
       root.style.setProperty("--test-size", "0px");
@@ -1117,6 +1286,74 @@
     );
   }
 
+  function setThemeChoice(choice) {
+    if (
+      state.settings.theme === choice ||
+      (choice !== "light" && choice !== "dark" && choice !== "system")
+    ) {
+      return;
+    }
+
+    state.settings.theme = choice;
+    persistSettings();
+    applyTheme();
+    updateSettingsUI();
+  }
+
+  function setDefaultUnit(unit) {
+    if (
+      state.settings.defaultUnit === unit ||
+      (unit !== "px" && unit !== "vw" && unit !== "vh" && unit !== "rem")
+    ) {
+      return;
+    }
+
+    state.settings.defaultUnit = unit;
+    persistSettings();
+
+    if (state.mode !== unit) {
+      switchMode(unit);
+    }
+
+    updateSettingsUI();
+  }
+
+  function setShowCalculation(show) {
+    state.settings.showCalculation = Boolean(show);
+    persistSettings();
+    updateSettingsUI();
+  }
+
+  function resetSettings() {
+    state.settings.theme = DEFAULT_SETTINGS.theme;
+    state.settings.defaultUnit = DEFAULT_SETTINGS.defaultUnit;
+    state.settings.showCalculation = DEFAULT_SETTINGS.showCalculation;
+
+    persistSettings();
+    applyTheme();
+
+    if (state.mode !== state.settings.defaultUnit) {
+      switchMode(state.settings.defaultUnit);
+    }
+
+    updateSettingsUI();
+  }
+
+  function openSettings() {
+    if (elements.settingsDialog.open) {
+      return;
+    }
+
+    updateSettingsUI();
+    document.body.classList.add("settings-open");
+
+    if (typeof elements.settingsDialog.showModal === "function") {
+      elements.settingsDialog.showModal();
+    } else {
+      elements.settingsDialog.setAttribute("open", "");
+    }
+  }
+
   function handleScreenPreset(button) {
     var key = button.getAttribute("data-screen-preset");
     var dimensions;
@@ -1148,6 +1385,7 @@
   function mountPreview() {
     elements.previewFrame.addEventListener("load", function () {
       state.previewReady = true;
+      updatePreviewTheme();
       updatePreviewFrame();
       layoutPreview();
     });
@@ -1169,6 +1407,36 @@
     });
 
     elements.savePresetButton.addEventListener("click", saveCurrentPreset);
+
+    elements.settingsButton.addEventListener("click", openSettings);
+
+    elements.themeChoiceButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        setThemeChoice(button.getAttribute("data-theme-choice"));
+      });
+    });
+
+    elements.defaultUnitButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        setDefaultUnit(button.getAttribute("data-default-unit"));
+      });
+    });
+
+    elements.showCalculationToggle.addEventListener("change", function () {
+      setShowCalculation(elements.showCalculationToggle.checked);
+    });
+
+    elements.resetSettingsButton.addEventListener("click", resetSettings);
+
+    elements.settingsDialog.addEventListener("click", function (event) {
+      if (event.target === elements.settingsDialog) {
+        elements.settingsDialog.close();
+      }
+    });
+
+    elements.settingsDialog.addEventListener("close", function () {
+      document.body.classList.remove("settings-open");
+    });
 
     elements.customPresetList.addEventListener("click", function (event) {
       var removeButton = event.target.closest("[data-custom-preset-remove]");
@@ -1210,6 +1478,11 @@
   }
 
   function init() {
+    state.settings = loadSettings();
+    state.mode = state.settings.defaultUnit;
+    applyTheme();
+    bindSystemThemeListener();
+
     var savedDesign = loadSavedDesign();
 
     if (savedDesign) {
@@ -1221,6 +1494,7 @@
 
     mountPreview();
     bindEvents();
+    updateSettingsUI();
     render();
     resetCopyButton();
   }

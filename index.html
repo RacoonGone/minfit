@@ -8,6 +8,46 @@
       content="Convert px, vw, vh, or rem into aspect-aware CSS min(vh, vw) values that stay exact at your design size and fit every screen."
     />
     <meta name="theme-color" content="#f4efe6" />
+    <script>
+      (function () {
+        var choice = "light";
+        var resolved = "light";
+
+        try {
+          var raw = window.localStorage.getItem("minfit.settings");
+          var saved = raw ? JSON.parse(raw) : null;
+
+          if (
+            saved &&
+            (saved.theme === "light" ||
+              saved.theme === "dark" ||
+              saved.theme === "system")
+          ) {
+            choice = saved.theme;
+          }
+        } catch (error) {
+          // Storage can be unavailable; fall back to the light theme.
+        }
+
+        if (choice === "system") {
+          resolved =
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        } else {
+          resolved = choice;
+        }
+
+        document.documentElement.setAttribute("data-theme", resolved);
+        document.documentElement.setAttribute("data-theme-choice", choice);
+
+        var themeColor = document.querySelector('meta[name="theme-color"]');
+        if (themeColor) {
+          themeColor.setAttribute("content", resolved === "dark" ? "#18130e" : "#f4efe6");
+        }
+      })();
+    </script>
     <title>minfit — px / vw / vh / rem to min(vh, vw) converter</title>
     <link
       rel="icon"
@@ -36,10 +76,29 @@
           <a href="#formula">How it works</a>
         </nav>
 
-        <span class="header-status">
-          <span class="status-dot" aria-hidden="true"></span>
-          Local &amp; offline
-        </span>
+        <div class="header-actions">
+          <span class="header-status">
+            <span class="status-dot" aria-hidden="true"></span>
+            Local &amp; offline
+          </span>
+
+          <button
+            type="button"
+            class="settings-trigger"
+            id="settingsButton"
+            aria-haspopup="dialog"
+            aria-controls="settingsDialog"
+            title="Open settings"
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M3 6h14M3 10h14M3 14h14"></path>
+              <circle cx="7" cy="6" r="1.7"></circle>
+              <circle cx="13" cy="10" r="1.7"></circle>
+              <circle cx="8" cy="14" r="1.7"></circle>
+            </svg>
+            <span class="settings-trigger-label">Settings</span>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -205,7 +264,7 @@
               </div>
             </div>
 
-            <div class="calc-note">
+            <div class="calc-note" id="calcNote">
               <span class="calc-icon" aria-hidden="true">ƒ</span>
               <p id="calcText"><span class="math-token">10vw</span> × <span class="math-token">1.7778</span> = <span class="math-accent">17.7778vh</span> height term; width term stays <span class="math-token">10vw</span>.</p>
             </div>
@@ -432,6 +491,75 @@
       </div>
       <p class="footer-meta">Plain HTML, CSS &amp; JavaScript · Runs locally · No tracking</p>
     </footer>
+
+    <dialog
+      class="settings-dialog"
+      id="settingsDialog"
+      aria-labelledby="settingsTitle"
+      aria-describedby="settingsIntro"
+    >
+      <form method="dialog" class="settings-form">
+        <header class="settings-head">
+          <div class="settings-heading">
+            <p class="settings-kicker">Preferences</p>
+            <h2 id="settingsTitle">Settings</h2>
+            <p id="settingsIntro">Changes apply instantly and stay on this device.</p>
+          </div>
+          <button type="submit" class="settings-close" value="close" aria-label="Close settings" title="Close settings">
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="m4 4 8 8M12 4l-8 8"></path>
+            </svg>
+          </button>
+        </header>
+
+        <div class="settings-body">
+          <section class="settings-group" aria-labelledby="settingsThemeLabel">
+            <div class="settings-group-head">
+              <h3 id="settingsThemeLabel">Appearance</h3>
+              <p>Choose the warm light canvas or a low-glare dark one.</p>
+            </div>
+            <div class="choice-row choice-row-three" role="group" aria-labelledby="settingsThemeLabel">
+              <button type="button" class="choice-btn" data-theme-choice="light" aria-pressed="true">Light</button>
+              <button type="button" class="choice-btn" data-theme-choice="dark" aria-pressed="false">Dark</button>
+              <button type="button" class="choice-btn" data-theme-choice="system" aria-pressed="false">System</button>
+            </div>
+          </section>
+
+          <section class="settings-group" aria-labelledby="settingsUnitLabel">
+            <div class="settings-group-head">
+              <h3 id="settingsUnitLabel">Default input unit</h3>
+              <p>The unit minfit opens with. Switching units in the converter stays temporary.</p>
+            </div>
+            <div class="choice-row choice-row-four" role="group" aria-labelledby="settingsUnitLabel">
+              <button type="button" class="choice-btn" data-default-unit="px" aria-pressed="false">px</button>
+              <button type="button" class="choice-btn" data-default-unit="vw" aria-pressed="true">vw</button>
+              <button type="button" class="choice-btn" data-default-unit="vh" aria-pressed="false">vh</button>
+              <button type="button" class="choice-btn" data-default-unit="rem" aria-pressed="false">rem</button>
+            </div>
+          </section>
+
+          <section class="settings-group settings-group-last" aria-labelledby="settingsDetailLabel">
+            <h3 class="sr-only" id="settingsDetailLabel">Converter detail</h3>
+            <label class="settings-switch" for="showCalculationToggle">
+              <span class="settings-switch-copy">
+                <strong>Calculation steps</strong>
+                <small>Show the working below the CSS output.</small>
+              </span>
+              <input type="checkbox" id="showCalculationToggle" checked />
+              <span class="switch-track" aria-hidden="true"><span></span></span>
+            </label>
+          </section>
+        </div>
+
+        <footer class="settings-foot">
+          <span class="settings-saved">
+            <span class="settings-saved-dot" aria-hidden="true"></span>
+            Saved locally
+          </span>
+          <button type="button" class="settings-reset" id="resetSettingsButton">Reset defaults</button>
+        </footer>
+      </form>
+    </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.25 3.1 3.1L13.25 4.2"></path></svg>

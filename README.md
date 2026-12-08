@@ -26,8 +26,19 @@ Then visit <http://127.0.0.1:4173>. Everything (including fonts) is local and th
 - Copy the generated expression with **Copy CSS**.
 - Use the reference table to compare common values for the selected input unit at the current design canvas.
 - Use **Fit test** to load the generated expression in a virtual viewport. The iframe is set to the selected viewport's real CSS dimensions, scaled to fit the stage; the readouts show actual rendered pixels.
+- Open **Settings** to choose the appearance, the unit used when the page opens, and whether to show calculation steps.
 
 `rem` uses a fixed 16px root size. The generated `min(vh, vw)` value is still anchored to the design canvas, so it scales with the frame on other screens instead of staying at a fixed pixel size.
+
+## Settings
+
+The header settings button opens a small preferences dialog:
+
+- **Appearance** — light, dark, or system. The dark theme keeps the same warm editorial palette instead of switching to a cold neon look.
+- **Default input unit** — `px`, `vw`, `vh`, or `rem`. The saved unit is used the next time the page opens, and choosing it in settings also switches the current converter.
+- **Calculation steps** — show or hide the working under the CSS output.
+
+Settings save automatically and are applied in the document head before styles paint, so a saved dark theme does not flash the light theme on load. If storage is unavailable, settings still work for the current session.
 
 ## How it works
 
@@ -63,18 +74,26 @@ The output coefficients are rounded to four decimal places, with extra precision
 
 Designs with the same aspect ratio (for example 1280 × 720 and 1920 × 1080) share the same vw and vh expressions. px and rem expressions differ because they depend on the actual design width and height.
 
-## Saved design data
+## Saved local data
 
-The current design width and height are stored as JSON under the `minfit.design` key in `localStorage`. Custom presets are stored under `minfit.designPresets`. Both are validated against the input ranges before they are restored, and duplicate or malformed preset entries are ignored. If storage is unavailable or the saved data is invalid, the converter falls back to the 1920 × 1080 default and keeps working for the current session.
+All preferences stay in this browser:
+
+| Key | Contents |
+| --- | --- |
+| `minfit.settings` | `{ theme, defaultUnit, showCalculation }` |
+| `minfit.design` | Current design `{ width, height }` |
+| `minfit.designPresets` | Up to eight custom `{ width, height }` presets |
+
+Saved values are validated before they are restored. Invalid settings fall back to light appearance, `vw`, and visible calculation steps; invalid design data falls back to 1920 × 1080. Duplicate or malformed preset entries are ignored. If storage is unavailable, the converter keeps working for the current session with its defaults.
 
 ## Project files
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | Semantic page markup |
-| `styles.css` | Warm responsive UI, local font faces, reduced-motion support |
+| `index.html` | Semantic page markup and the settings dialog |
+| `styles.css` | Warm responsive UI, light/dark tokens, local font faces, reduced-motion support |
 | `converter.js` | Pure conversion, formatting, and viewport-fit logic (UMD, also usable in Node) |
-| `app.js` | UI wiring, dynamic table, saved design size and presets, clipboard, and scaled live preview |
+| `app.js` | UI wiring, persisted settings and theme, dynamic table, saved design size and presets, clipboard, and scaled live preview |
 | `assets/fonts/` | Locally hosted Space Grotesk and JetBrains Mono WOFF2 files plus OFL licenses |
 | `tests/converter.test.js` | Node test suite for the conversion engine |
 
