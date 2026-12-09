@@ -142,12 +142,26 @@
       designPx = value;
     }
 
-    var magnitudeExpression =
+    var absoluteVh = Math.abs(vh);
+    var absoluteVw = Math.abs(vw);
+    var expression =
       "min(" +
-      formatCoefficient(Math.abs(vh)) +
+      formatCoefficient(vh) +
       "vh, " +
-      formatCoefficient(Math.abs(vw)) +
+      formatCoefficient(vw) +
       "vw)";
+    var magnitudeExpression =
+      value < 0
+        ? "max(" +
+          formatCoefficient(absoluteVh) +
+          "vh, " +
+          formatCoefficient(absoluteVw) +
+          "vw)"
+        : "min(" +
+          formatCoefficient(absoluteVh) +
+          "vh, " +
+          formatCoefficient(absoluteVw) +
+          "vw)";
 
     return {
       mode: mode,
@@ -161,8 +175,7 @@
       ratio: designWidth / designHeight,
       aspect: getAspect(designWidth, designHeight),
       magnitudeExpression: magnitudeExpression,
-      expression:
-        value < 0 ? "calc(-1 * " + magnitudeExpression + ")" : magnitudeExpression
+      expression: expression
     };
   }
 
@@ -176,19 +189,16 @@
 
     var heightPx = (conversion.vh / 100) * height;
     var widthPx = (conversion.vw / 100) * width;
-    var heightMagnitude = Math.abs(heightPx);
-    var widthMagnitude = Math.abs(widthPx);
-    var magnitude = Math.min(heightMagnitude, widthMagnitude);
-    var rendered = heightPx < 0 || widthPx < 0 ? -magnitude : magnitude;
-    var difference = Math.abs(heightMagnitude - widthMagnitude);
-    var balanced = difference <= Math.max(0.001, magnitude * 1e-9);
+    var rendered = Math.min(heightPx, widthPx);
+    var difference = Math.abs(heightPx - widthPx);
+    var balanced = difference <= Math.max(0.001, Math.abs(rendered) * 1e-9);
 
     return {
       heightPx: heightPx,
       widthPx: widthPx,
       rendered: rendered,
       difference: difference,
-      control: balanced ? "balanced" : heightMagnitude < widthMagnitude ? "vh" : "vw",
+      control: balanced ? "balanced" : heightPx < widthPx ? "vh" : "vw",
       aspect: getAspect(width, height)
     };
   }

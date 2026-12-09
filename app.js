@@ -678,36 +678,21 @@
     elements.customPresetList.appendChild(fragment);
   }
 
-  function minMarkup(conversion) {
+  function outputMarkup(conversion) {
     return (
       '<span class="syntax-fn">min</span>' +
       '<span class="syntax-punct">(</span>' +
       '<span class="syntax-num">' +
-      converter.formatCoefficient(Math.abs(conversion.vh)) +
+      converter.formatCoefficient(conversion.vh) +
       "</span>" +
       '<span class="syntax-unit">vh</span>' +
       '<span class="syntax-punct">, </span>' +
       '<span class="syntax-num">' +
-      converter.formatCoefficient(Math.abs(conversion.vw)) +
+      converter.formatCoefficient(conversion.vw) +
       "</span>" +
       '<span class="syntax-unit">vw</span>' +
       '<span class="syntax-punct">)</span>'
     );
-  }
-
-  function outputMarkup(conversion) {
-    if (conversion.value < 0) {
-      return (
-        '<span class="syntax-fn">calc</span>' +
-        '<span class="syntax-punct">(</span>' +
-        '<span class="syntax-num">-1</span>' +
-        '<span class="syntax-punct"> * </span>' +
-        minMarkup(conversion) +
-        '<span class="syntax-punct">)</span>'
-      );
-    }
-
-    return minMarkup(conversion);
   }
 
   function renderConversion(design, conversion) {
@@ -1042,21 +1027,18 @@
       converter.pixelLabel(fit.widthPx, 2);
     elements.previewControl.removeAttribute("data-control");
 
-    var controlWord = fit.rendered < 0 ? "magnitude" : "term";
-
     if (fit.control === "balanced") {
       elements.previewControl.textContent = "Balanced";
       elements.previewControl.setAttribute("data-control", "balanced");
-      elements.previewControlDetail.textContent =
-        fit.rendered < 0 ? "both magnitudes equal" : "both axes equal";
+      elements.previewControlDetail.textContent = "both axes equal";
     } else if (fit.control === "vh") {
       elements.previewControl.textContent = "Height";
       elements.previewControl.setAttribute("data-control", "vh");
-      elements.previewControlDetail.textContent = "vh " + controlWord + " is smaller";
+      elements.previewControlDetail.textContent = "vh term is smaller";
     } else {
       elements.previewControl.textContent = "Width";
       elements.previewControl.setAttribute("data-control", "vw");
-      elements.previewControlDetail.textContent = "vw " + controlWord + " is smaller";
+      elements.previewControlDetail.textContent = "vw term is smaller";
     }
 
     updatePreviewFrame();

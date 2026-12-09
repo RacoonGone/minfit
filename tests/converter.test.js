@@ -156,11 +156,11 @@ test("reports common aspect ratios and orientation", () => {
   assert.equal(converter.getAspect(1080, 1080).label, "1:1");
 });
 
-test("converts negative inputs as the mirror of the positive expression", () => {
+test("converts negative inputs as negative min() coefficients", () => {
   const vw = convertVw(-10);
   assert.ok(vw);
-  assert.equal(vw.expression, "calc(-1 * min(17.7778vh, 10vw))");
-  assert.equal(vw.magnitudeExpression, "min(17.7778vh, 10vw)");
+  assert.equal(vw.expression, "min(-17.7778vh, -10vw)");
+  assert.equal(vw.magnitudeExpression, "max(17.7778vh, 10vw)");
   assert.equal(vw.designPx, -192);
 
   const px = converter.convert({
@@ -168,7 +168,8 @@ test("converts negative inputs as the mirror of the positive expression", () => 
     mode: "px",
     value: -100
   });
-  assert.equal(px.expression, "calc(-1 * min(9.2593vh, 5.2083vw))");
+  assert.equal(px.expression, "min(-9.2593vh, -5.2083vw)");
+  assert.equal(px.magnitudeExpression, "max(9.2593vh, 5.2083vw)");
   assert.equal(px.designPx, -100);
 
   const rem = converter.convert({
@@ -176,7 +177,8 @@ test("converts negative inputs as the mirror of the positive expression", () => 
     mode: "rem",
     value: -2
   });
-  assert.equal(rem.expression, "calc(-1 * min(2.963vh, 1.6667vw))");
+  assert.equal(rem.expression, "min(-2.963vh, -1.6667vw)");
+  assert.equal(rem.magnitudeExpression, "max(2.963vh, 1.6667vw)");
   assert.equal(rem.designPx, -32);
 
   const designViewport = converter.atViewport(vw, 1920, 1080);
@@ -184,12 +186,12 @@ test("converts negative inputs as the mirror of the positive expression", () => 
   assert.equal(converter.formatNumber(designViewport.rendered, 2), "-192");
 
   const ultrawide = converter.atViewport(vw, 2560, 1080);
-  assert.equal(ultrawide.control, "vh");
-  assert.equal(converter.formatNumber(ultrawide.rendered, 2), "-192");
+  assert.equal(ultrawide.control, "vw");
+  assert.equal(converter.formatNumber(ultrawide.rendered, 2), "-256");
 
   const portrait = converter.atViewport(vw, 1080, 1920);
-  assert.equal(portrait.control, "vw");
-  assert.equal(converter.formatNumber(portrait.rendered, 2), "-108");
+  assert.equal(portrait.control, "vh");
+  assert.equal(converter.formatNumber(portrait.rendered, 2), "-341.33");
 });
 
 test("rejects zero, empty, and non-finite input", () => {
