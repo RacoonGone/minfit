@@ -21,6 +21,7 @@ Then visit <http://127.0.0.1:4173>. Everything (including fonts) is local and th
 ### Converter
 
 - Switch between `px`, `vw`, `vh`, and `rem` input. The value is converted as you change units, so the generated design size stays the same.
+- Negative values are supported. The output wraps the matching `min(vh, vw)` expression in `calc(-1 * …)`, so it mirrors the positive result; the fit test visualizes the magnitude.
 - Pick a design preset — 1280 × 720, 1920 × 1080, 2560 × 1440, or 3840 × 2160 — or enter any custom design size. The current size is saved in local storage and restored on the next visit.
 - Use **Save current size** to keep your own design presets. Up to eight are stored locally, can be selected any time, and can be removed individually.
 - Copy the generated expression with **Copy CSS**.
@@ -70,6 +71,8 @@ min(((R × 16) / H × 100)vh, ((R × 16) / W × 100)vw)
 
 At the design viewport, both sides of `min()` resolve to the same pixel measurement: the value expressed in vw across the design width, or in vh across the design height. On other screens, the smaller axis wins and the result stays inside the frame.
 
+Negative values use the same coefficients with a leading `calc(-1 * min(...))`, so a negative offset mirrors the positive responsive value. The fit test shows the absolute size because CSS width and height cannot be negative.
+
 The output coefficients are rounded to four decimal places, with extra precision for very small values, which is more than enough for exact-looking CSS.
 
 Designs with the same aspect ratio (for example 1280 × 720 and 1920 × 1080) share the same vw and vh expressions. px and rem expressions differ because they depend on the actual design width and height.
@@ -105,4 +108,4 @@ No install step is required; the tests use Node's built-in test runner:
 node --test tests/converter.test.js
 ```
 
-The suite covers the supplied 16:9 reference rows, px/vh/rem conversion, aspect detection, viewport constraints and balancing, invalid input, and coefficient formatting.
+The suite covers the supplied 16:9 reference rows, px/vh/rem conversion, negative conversion, aspect detection, viewport constraints and balancing, invalid input, and coefficient formatting.

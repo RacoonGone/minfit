@@ -218,7 +218,7 @@
 
     var value = Number(raw);
 
-    if (!Number.isFinite(value)) {
+    if (!Number.isFinite(value) || value === 0) {
       return null;
     }
 
@@ -678,21 +678,36 @@
     elements.customPresetList.appendChild(fragment);
   }
 
-  function outputMarkup(conversion) {
+  function minMarkup(conversion) {
     return (
       '<span class="syntax-fn">min</span>' +
       '<span class="syntax-punct">(</span>' +
       '<span class="syntax-num">' +
-      converter.formatCoefficient(conversion.vh) +
+      converter.formatCoefficient(Math.abs(conversion.vh)) +
       "</span>" +
       '<span class="syntax-unit">vh</span>' +
       '<span class="syntax-punct">, </span>' +
       '<span class="syntax-num">' +
-      converter.formatCoefficient(conversion.vw) +
+      converter.formatCoefficient(Math.abs(conversion.vw)) +
       "</span>" +
       '<span class="syntax-unit">vw</span>' +
       '<span class="syntax-punct">)</span>'
     );
+  }
+
+  function outputMarkup(conversion) {
+    if (conversion.value < 0) {
+      return (
+        '<span class="syntax-fn">calc</span>' +
+        '<span class="syntax-punct">(</span>' +
+        '<span class="syntax-num">-1</span>' +
+        '<span class="syntax-punct"> * </span>' +
+        minMarkup(conversion) +
+        '<span class="syntax-punct">)</span>'
+      );
+    }
+
+    return minMarkup(conversion);
   }
 
   function renderConversion(design, conversion) {
@@ -718,9 +733,9 @@
         : "—";
       elements.outputPixelSize.textContent = "—";
       elements.valueHelp.textContent = dimensionsAreValid
-        ? "Enter a positive value to generate the CSS expression."
+        ? "Enter a non-zero value to generate the CSS expression."
         : "Enter a positive design width and height to continue.";
-      elements.calcText.textContent = "The converter needs a positive value and a valid design canvas.";
+      elements.calcText.textContent = "The converter needs a non-zero value and a valid design canvas.";
       return;
     }
 
@@ -1020,24 +1035,28 @@
     elements.testerStage.classList.remove("is-invalid");
     elements.previewRendered.textContent = converter.pixelLabel(fit.rendered, 2);
     elements.previewRenderedDetail.textContent =
+      (fit.rendered < 0 ? "negative · " : "") +
       "vh " +
       converter.pixelLabel(fit.heightPx, 2) +
       " · vw " +
       converter.pixelLabel(fit.widthPx, 2);
     elements.previewControl.removeAttribute("data-control");
 
+    var controlWord = fit.rendered < 0 ? "magnitude" : "term";
+
     if (fit.control === "balanced") {
       elements.previewControl.textContent = "Balanced";
       elements.previewControl.setAttribute("data-control", "balanced");
-      elements.previewControlDetail.textContent = "both axes equal";
+      elements.previewControlDetail.textContent =
+        fit.rendered < 0 ? "both magnitudes equal" : "both axes equal";
     } else if (fit.control === "vh") {
       elements.previewControl.textContent = "Height";
       elements.previewControl.setAttribute("data-control", "vh");
-      elements.previewControlDetail.textContent = "vh term is smaller";
+      elements.previewControlDetail.textContent = "vh " + controlWord + " is smaller";
     } else {
       elements.previewControl.textContent = "Width";
       elements.previewControl.setAttribute("data-control", "vw");
-      elements.previewControlDetail.textContent = "vw term is smaller";
+      elements.previewControlDetail.textContent = "vw " + controlWord + " is smaller";
     }
 
     updatePreviewFrame();
@@ -1079,7 +1098,7 @@
       return;
     }
 
-    root.style.setProperty("--test-size", state.conversion.expression);
+    root.style.setProperty("--test-size", state.conversion.magnitudeExpression);
     root.setAttribute("data-control", state.preview.fit.control);
   }
 
@@ -1124,14 +1143,16 @@
     renderCustomPresets(design);
     persistDesign(design);
 
-    var conversion = design
-      ? converter.convert({
-          mode: state.mode,
-          value: elements.valueInput.value,
-          designWidth: design.width,
-          designHeight: design.height
-        })
-      : null;
+    var value = readInputNumber(elements.valueInput);
+    var conversion =
+      design && value !== null
+        ? converter.convert({
+            mode: state.mode,
+            value: value,
+            designWidth: design.width,
+            designHeight: design.height
+          })
+        : null;
 
     renderConversion(design, conversion);
     renderReference(design, conversion);

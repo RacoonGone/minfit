@@ -156,9 +156,45 @@ test("reports common aspect ratios and orientation", () => {
   assert.equal(converter.getAspect(1080, 1080).label, "1:1");
 });
 
-test("rejects zero, negative, empty, and non-finite input", () => {
+test("converts negative inputs as the mirror of the positive expression", () => {
+  const vw = convertVw(-10);
+  assert.ok(vw);
+  assert.equal(vw.expression, "calc(-1 * min(17.7778vh, 10vw))");
+  assert.equal(vw.magnitudeExpression, "min(17.7778vh, 10vw)");
+  assert.equal(vw.designPx, -192);
+
+  const px = converter.convert({
+    ...DESIGN,
+    mode: "px",
+    value: -100
+  });
+  assert.equal(px.expression, "calc(-1 * min(9.2593vh, 5.2083vw))");
+  assert.equal(px.designPx, -100);
+
+  const rem = converter.convert({
+    ...DESIGN,
+    mode: "rem",
+    value: -2
+  });
+  assert.equal(rem.expression, "calc(-1 * min(2.963vh, 1.6667vw))");
+  assert.equal(rem.designPx, -32);
+
+  const designViewport = converter.atViewport(vw, 1920, 1080);
+  assert.equal(designViewport.control, "balanced");
+  assert.equal(converter.formatNumber(designViewport.rendered, 2), "-192");
+
+  const ultrawide = converter.atViewport(vw, 2560, 1080);
+  assert.equal(ultrawide.control, "vh");
+  assert.equal(converter.formatNumber(ultrawide.rendered, 2), "-192");
+
+  const portrait = converter.atViewport(vw, 1080, 1920);
+  assert.equal(portrait.control, "vw");
+  assert.equal(converter.formatNumber(portrait.rendered, 2), "-108");
+});
+
+test("rejects zero, empty, and non-finite input", () => {
   assert.equal(converter.convert({ ...DESIGN, mode: "vw", value: 0 }), null);
-  assert.equal(converter.convert({ ...DESIGN, mode: "vw", value: -1 }), null);
+  assert.equal(converter.convert({ ...DESIGN, mode: "vw", value: -0 }), null);
   assert.equal(converter.convert({ ...DESIGN, mode: "vw", value: "" }), null);
   assert.equal(converter.convert({ ...DESIGN, mode: "px", value: Infinity }), null);
   assert.equal(converter.convert({ ...DESIGN, value: 10 }), null);
@@ -167,5 +203,6 @@ test("rejects zero, negative, empty, and non-finite input", () => {
 test("formats coefficients without trailing zeroes", () => {
   assert.equal(converter.formatCoefficient(5), "5");
   assert.equal(converter.formatCoefficient(17.777777777), "17.7778");
+  assert.equal(converter.formatCoefficient(-17.777777777), "-17.7778");
   assert.equal(converter.formatCoefficient(0.00001234), "0.00001234");
 });

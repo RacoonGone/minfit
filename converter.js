@@ -33,6 +33,11 @@
     return Number.isFinite(number) && number > 0 ? number : null;
   }
 
+  function toNonZeroNumber(value) {
+    var number = typeof value === "number" ? value : Number(value);
+    return Number.isFinite(number) && number !== 0 ? number : null;
+  }
+
   function formatNumber(value, maxDecimals) {
     var decimals = typeof maxDecimals === "number" ? maxDecimals : 4;
     if (!Number.isFinite(value)) {
@@ -61,7 +66,9 @@
       decimals = 8;
     }
 
-    return trimZeros(value.toFixed(decimals));
+    var formatted = trimZeros(value.toFixed(decimals));
+
+    return formatted === "-0" ? "0" : formatted;
   }
 
   function getAspect(width, height) {
@@ -99,7 +106,7 @@
 
   function convert(options) {
     var settings = options || {};
-    var value = toPositiveNumber(settings.value);
+    var value = toNonZeroNumber(settings.value);
     var designWidth = toPositiveNumber(settings.designWidth);
     var designHeight = toPositiveNumber(settings.designHeight);
     var mode = settings.mode;
@@ -135,6 +142,13 @@
       designPx = value;
     }
 
+    var magnitudeExpression =
+      "min(" +
+      formatCoefficient(Math.abs(vh)) +
+      "vh, " +
+      formatCoefficient(Math.abs(vw)) +
+      "vw)";
+
     return {
       mode: mode,
       value: value,
@@ -146,12 +160,9 @@
       vw: vw,
       ratio: designWidth / designHeight,
       aspect: getAspect(designWidth, designHeight),
+      magnitudeExpression: magnitudeExpression,
       expression:
-        "min(" +
-        formatCoefficient(vh) +
-        "vh, " +
-        formatCoefficient(vw) +
-        "vw)"
+        value < 0 ? "calc(-1 * " + magnitudeExpression + ")" : magnitudeExpression
     };
   }
 
@@ -165,16 +176,19 @@
 
     var heightPx = (conversion.vh / 100) * height;
     var widthPx = (conversion.vw / 100) * width;
-    var rendered = Math.min(heightPx, widthPx);
-    var difference = Math.abs(heightPx - widthPx);
-    var balanced = difference <= Math.max(0.001, rendered * 1e-9);
+    var heightMagnitude = Math.abs(heightPx);
+    var widthMagnitude = Math.abs(widthPx);
+    var magnitude = Math.min(heightMagnitude, widthMagnitude);
+    var rendered = heightPx < 0 || widthPx < 0 ? -magnitude : magnitude;
+    var difference = Math.abs(heightMagnitude - widthMagnitude);
+    var balanced = difference <= Math.max(0.001, magnitude * 1e-9);
 
     return {
       heightPx: heightPx,
       widthPx: widthPx,
       rendered: rendered,
       difference: difference,
-      control: balanced ? "balanced" : heightPx < widthPx ? "vh" : "vw",
+      control: balanced ? "balanced" : heightMagnitude < widthMagnitude ? "vh" : "vw",
       aspect: getAspect(width, height)
     };
   }
