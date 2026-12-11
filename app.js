@@ -16,6 +16,7 @@
   };
 
   var elements = {
+    workspace: $("#converter"),
     unitToggle: $("#unitToggle"),
     modeButtons: $$("[data-unit-mode]"),
     valueInput: $("#valueInput"),
@@ -63,11 +64,19 @@
     referenceCaption: $("#referenceCaption"),
     referenceNote: $("#referenceNote"),
     referenceRows: $("#referenceRows"),
+    previewPanel: $(".preview-panel"),
+    referenceSection: $("#reference"),
+    methodSection: $("#formula"),
+    navReference: $("#navReference"),
+    navFormula: $("#navFormula"),
     settingsButton: $("#settingsButton"),
     settingsDialog: $("#settingsDialog"),
     themeChoiceButtons: $$("[data-theme-choice]"),
     defaultUnitButtons: $$("[data-default-unit]"),
     showCalculationToggle: $("#showCalculationToggle"),
+    showFitTestToggle: $("#showFitTestToggle"),
+    showReferenceToggle: $("#showReferenceToggle"),
+    showMethodToggle: $("#showMethodToggle"),
     resetSettingsButton: $("#resetSettingsButton"),
     toast: $("#toast"),
     toastText: $("#toastText")
@@ -112,7 +121,10 @@
   var DEFAULT_SETTINGS = {
     theme: "light",
     defaultUnit: "vw",
-    showCalculation: true
+    showCalculation: true,
+    showFitTest: true,
+    showReference: true,
+    showMethod: true
   };
   var systemThemeQuery =
     typeof window.matchMedia === "function"
@@ -202,7 +214,10 @@
     settings: {
       theme: DEFAULT_SETTINGS.theme,
       defaultUnit: DEFAULT_SETTINGS.defaultUnit,
-      showCalculation: DEFAULT_SETTINGS.showCalculation
+      showCalculation: DEFAULT_SETTINGS.showCalculation,
+      showFitTest: DEFAULT_SETTINGS.showFitTest,
+      showReference: DEFAULT_SETTINGS.showReference,
+      showMethod: DEFAULT_SETTINGS.showMethod
     },
     resolvedTheme: DEFAULT_SETTINGS.theme,
     copyTimer: null,
@@ -411,7 +426,10 @@
     var settings = {
       theme: DEFAULT_SETTINGS.theme,
       defaultUnit: DEFAULT_SETTINGS.defaultUnit,
-      showCalculation: DEFAULT_SETTINGS.showCalculation
+      showCalculation: DEFAULT_SETTINGS.showCalculation,
+      showFitTest: DEFAULT_SETTINGS.showFitTest,
+      showReference: DEFAULT_SETTINGS.showReference,
+      showMethod: DEFAULT_SETTINGS.showMethod
     };
 
     try {
@@ -448,6 +466,18 @@
         settings.showCalculation = saved.showCalculation;
       }
 
+      if (typeof saved.showFitTest === "boolean") {
+        settings.showFitTest = saved.showFitTest;
+      }
+
+      if (typeof saved.showReference === "boolean") {
+        settings.showReference = saved.showReference;
+      }
+
+      if (typeof saved.showMethod === "boolean") {
+        settings.showMethod = saved.showMethod;
+      }
+
       return settings;
     } catch (error) {
       return settings;
@@ -461,7 +491,10 @@
         JSON.stringify({
           theme: state.settings.theme,
           defaultUnit: state.settings.defaultUnit,
-          showCalculation: state.settings.showCalculation
+          showCalculation: state.settings.showCalculation,
+          showFitTest: state.settings.showFitTest,
+          showReference: state.settings.showReference,
+          showMethod: state.settings.showMethod
         })
       );
       return true;
@@ -554,7 +587,27 @@
     });
 
     elements.showCalculationToggle.checked = state.settings.showCalculation;
+    elements.showFitTestToggle.checked = state.settings.showFitTest;
+    elements.showReferenceToggle.checked = state.settings.showReference;
+    elements.showMethodToggle.checked = state.settings.showMethod;
     elements.calcNote.hidden = !state.settings.showCalculation;
+    applySectionVisibility();
+  }
+
+  function applySectionVisibility() {
+    elements.previewPanel.hidden = !state.settings.showFitTest;
+    elements.referenceSection.hidden = !state.settings.showReference;
+    elements.methodSection.hidden = !state.settings.showMethod;
+    elements.navReference.hidden = !state.settings.showReference;
+    elements.navFormula.hidden = !state.settings.showMethod;
+    elements.workspace.classList.toggle(
+      "is-preview-hidden",
+      !state.settings.showFitTest
+    );
+
+    if (state.settings.showFitTest && state.preview) {
+      window.requestAnimationFrame(layoutPreview);
+    }
   }
 
   function updateDesignUI(design) {
@@ -1327,10 +1380,27 @@
     updateSettingsUI();
   }
 
+  function setShowSection(key, show) {
+    if (
+      key !== "showFitTest" &&
+      key !== "showReference" &&
+      key !== "showMethod"
+    ) {
+      return;
+    }
+
+    state.settings[key] = Boolean(show);
+    persistSettings();
+    updateSettingsUI();
+  }
+
   function resetSettings() {
     state.settings.theme = DEFAULT_SETTINGS.theme;
     state.settings.defaultUnit = DEFAULT_SETTINGS.defaultUnit;
     state.settings.showCalculation = DEFAULT_SETTINGS.showCalculation;
+    state.settings.showFitTest = DEFAULT_SETTINGS.showFitTest;
+    state.settings.showReference = DEFAULT_SETTINGS.showReference;
+    state.settings.showMethod = DEFAULT_SETTINGS.showMethod;
 
     persistSettings();
     applyTheme();
@@ -1427,6 +1497,16 @@
 
     elements.showCalculationToggle.addEventListener("change", function () {
       setShowCalculation(elements.showCalculationToggle.checked);
+    });
+
+    [
+      [elements.showFitTestToggle, "showFitTest"],
+      [elements.showReferenceToggle, "showReference"],
+      [elements.showMethodToggle, "showMethod"]
+    ].forEach(function (entry) {
+      entry[0].addEventListener("change", function () {
+        setShowSection(entry[1], entry[0].checked);
+      });
     });
 
     elements.resetSettingsButton.addEventListener("click", resetSettings);

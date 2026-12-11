@@ -21,13 +21,15 @@ Then visit <http://127.0.0.1:4173>. Everything (including fonts) is local and th
 ### Converter
 
 - Switch between `px`, `vw`, `vh`, and `rem` input. The value is converted as you change units, so the generated design size stays the same.
+- Double-click or double-tap anywhere in the value bar — including the empty space and unit badge — to select the whole value.
 - Negative values are supported. The coefficients stay negative inside `min()`, for example `min(-17.7778vh, -10vw)`; the fit test visualizes the magnitude.
 - Pick a design preset — 1280 × 720, 1920 × 1080, 2560 × 1440, or 3840 × 2160 — or enter any custom design size. The current size is saved in local storage and restored on the next visit.
 - Use **Save current size** to keep your own design presets. Up to eight are stored locally, can be selected any time, and can be removed individually.
 - Copy the generated expression with **Copy CSS**.
 - Use the reference table to compare common values for the selected input unit at the current design canvas.
 - Use **Fit test** to load the generated expression in a virtual viewport. The iframe is set to the selected viewport's real CSS dimensions, scaled to fit the stage; the readouts show actual rendered pixels.
-- Open **Settings** to choose the appearance, the unit used when the page opens, and whether to show calculation steps.
+- Open **Settings** to choose the appearance, the unit used when the page opens, whether to show calculation steps, and which page sections to keep visible.
+- In a narrow or short window, the page switches to a dense layout that keeps the input value, design size, and CSS output together. The optional sections stay available below, and the compact layout returns to the full presentation when there is enough room.
 
 `rem` uses a fixed 16px root size. The generated `min(vh, vw)` value is still anchored to the design canvas, so it scales with the frame on other screens instead of staying at a fixed pixel size.
 
@@ -38,6 +40,7 @@ The header settings button opens a small preferences dialog:
 - **Appearance** — light, dark, or system. The dark theme keeps the same warm editorial palette instead of switching to a cold neon look.
 - **Default input unit** — `px`, `vw`, `vh`, or `rem`. The saved unit is used the next time the page opens, and choosing it in settings also switches the current converter.
 - **Calculation steps** — show or hide the working under the CSS output.
+- **Page sections** — independently show or hide the fit test, the common-values reference table, and the how-the-math-works section. Hiding sections also removes their header links. The converter itself always stays available.
 
 Settings save automatically and are applied in the document head before styles paint, so a saved dark theme does not flash the light theme on load. If storage is unavailable, settings still work for the current session.
 
@@ -83,7 +86,7 @@ All preferences stay in this browser:
 
 | Key | Contents |
 | --- | --- |
-| `minfit.settings` | `{ theme, defaultUnit, showCalculation }` |
+| `minfit.settings` | `{ theme, defaultUnit, showCalculation, showFitTest, showReference, showMethod }` |
 | `minfit.design` | Current design `{ width, height }` |
 | `minfit.designPresets` | Up to eight custom `{ width, height }` presets |
 

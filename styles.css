@@ -139,6 +139,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 88px;
@@ -609,6 +613,11 @@ main,
   align-items: stretch;
   gap: 20px;
   scroll-margin-top: 90px;
+}
+
+.workspace.is-preview-hidden {
+  grid-template-columns: minmax(0, 820px);
+  justify-content: center;
 }
 
 .panel {
@@ -2224,6 +2233,19 @@ main,
   cursor: pointer;
 }
 
+.settings-switch-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-switch-list .settings-switch {
+  padding: 8px 0;
+}
+
+.settings-switch-list .settings-switch + .settings-switch {
+  border-top: 1px dashed var(--line);
+}
+
 .settings-switch-copy {
   display: flex;
   min-width: 0;
@@ -2868,6 +2890,438 @@ main,
 
   .step-count {
     padding-top: 0;
+  }
+}
+
+@media (max-height: 640px) {
+  .hero {
+    display: none;
+  }
+
+  .header-inner {
+    min-height: 52px;
+  }
+
+  .workspace {
+    scroll-margin-top: 60px;
+  }
+
+  html {
+    scroll-padding-top: 60px;
+  }
+
+  .site-footer {
+    margin-top: 32px;
+  }
+}
+
+@media (max-width: 700px) and (max-height: 640px) {
+  main,
+  .header-inner {
+    width: calc(100% - 16px);
+  }
+
+  main {
+    padding-top: 8px;
+  }
+
+  .header-inner {
+    min-height: 48px;
+  }
+
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    font-size: 8px;
+  }
+
+  .brand-type {
+    font-size: 17px;
+  }
+
+  .header-status,
+  .settings-trigger-label {
+    display: none;
+  }
+
+  .settings-trigger {
+    width: 28px;
+    height: 28px;
+    justify-content: center;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .workspace {
+    gap: 10px;
+    scroll-margin-top: 56px;
+  }
+
+  .panel {
+    border-radius: 14px;
+  }
+
+  .panel-head {
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+  }
+
+  .converter-panel .panel-head {
+    flex-wrap: nowrap;
+  }
+
+  .panel-title {
+    align-items: center;
+    gap: 6px;
+  }
+
+  .panel-index,
+  .panel-title p {
+    display: none;
+  }
+
+  .panel-title h2 {
+    font-size: 16px;
+    letter-spacing: -0.03em;
+  }
+
+  .converter-panel .unit-toggle {
+    width: auto;
+  }
+
+  .unit-toggle {
+    gap: 1px;
+    padding: 2px;
+  }
+
+  .unit-toggle button {
+    min-width: 30px;
+    flex: 0 0 auto;
+    padding: 4px 7px;
+    font-size: 10px;
+  }
+
+  .live-badge {
+    padding: 3px 6px;
+    font-size: 8px;
+  }
+
+  .panel-body {
+    padding: 10px 12px 12px;
+  }
+
+  .converter-body {
+    gap: 8px;
+  }
+
+  .field-top {
+    gap: 6px;
+    margin-bottom: 5px;
+  }
+
+  .field-top label,
+  .field-label {
+    font-size: 11px;
+  }
+
+  .scale-hint {
+    font-size: 9px;
+  }
+
+  .value-shell {
+    gap: 8px;
+    padding: 5px 6px 5px 10px;
+    border-radius: 10px;
+  }
+
+  #valueInput {
+    font-size: clamp(1.8rem, 7vw, 2.2rem);
+    letter-spacing: -0.05em;
+  }
+
+  .value-unit {
+    min-width: 30px;
+    min-height: 25px;
+    border-radius: 6px;
+    font-size: 9px;
+  }
+
+  .field-help {
+    display: none;
+  }
+
+  .design-field {
+    padding-top: 10px;
+  }
+
+  .ratio-pill {
+    gap: 0;
+  }
+
+  .ratio-pill span:first-child,
+  .ratio-pill span:last-child {
+    display: none;
+  }
+
+  .preset-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    margin-bottom: 5px;
+  }
+
+  .preset-btn {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    padding: 4px 5px;
+    border-radius: 6px;
+    text-align: center;
+  }
+
+  .preset-btn span {
+    font-size: 9px;
+  }
+
+  .preset-btn small {
+    display: none;
+  }
+
+  .dimension-row {
+    gap: 5px;
+    padding: 4px 7px;
+    border-radius: 7px;
+  }
+
+  .dim-field {
+    gap: 4px;
+  }
+
+  .dim-field span,
+  .dim-field input,
+  .dim-x,
+  .dim-unit {
+    font-size: 10px;
+  }
+
+  .dim-unit {
+    padding-left: 5px;
+  }
+
+  .preset-save-row,
+  .custom-presets {
+    display: none;
+  }
+
+  .output-card {
+    padding: 8px 10px;
+    border-radius: 10px;
+  }
+
+  .output-head {
+    font-size: 9px;
+  }
+
+  .output-code {
+    padding: 4px 0 6px;
+    font-size: clamp(1rem, 5vw, 1.2rem);
+  }
+
+  .output-foot {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding-top: 6px;
+  }
+
+  .output-meta {
+    font-size: 9px;
+    white-space: nowrap;
+  }
+
+  .copy-btn {
+    width: auto;
+    padding: 5px 8px;
+    font-size: 9px;
+  }
+
+  .calc-note {
+    gap: 6px;
+    padding-top: 8px;
+  }
+
+  .calc-icon {
+    width: 15px;
+    height: 15px;
+    font-size: 8px;
+  }
+
+  .calc-note p {
+    font-size: 9px;
+    line-height: 1.5;
+  }
+
+  .preview-body {
+    gap: 8px;
+  }
+
+  .screen-controls {
+    padding-bottom: 8px;
+  }
+
+  .screen-presets {
+    gap: 4px;
+  }
+
+  .screen-chip {
+    padding: 4px 6px;
+    border-radius: 5px;
+    font-size: 9px;
+  }
+
+  .screen-size-row {
+    margin-top: 6px;
+    font-size: 9px;
+  }
+
+  .screen-size-row input {
+    width: 42px;
+    font-size: 9px;
+  }
+
+  .browser-top {
+    min-height: 26px;
+    padding: 0 8px;
+  }
+
+  .browser-address,
+  .scale-badge {
+    font-size: 8px;
+  }
+
+  .tester-stage {
+    height: clamp(140px, 32vh, 210px);
+  }
+
+  .preview-metrics {
+    grid-template-columns: 1.2fr 0.95fr 0.95fr;
+    gap: 4px;
+  }
+
+  .metric {
+    padding: 6px 7px;
+  }
+
+  .metric strong {
+    font-size: 15px;
+  }
+
+  .metric-label,
+  .metric small {
+    font-size: 8px;
+  }
+
+  .metric:last-child {
+    grid-column: auto;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 2px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .metric:last-child small {
+    text-align: left;
+  }
+
+  .preview-footnote {
+    display: none;
+  }
+
+  .reference {
+    padding-top: 26px;
+  }
+
+  .section-heading {
+    margin-bottom: 12px;
+    gap: 10px;
+  }
+
+  .section-heading .eyebrow {
+    margin-bottom: 8px;
+  }
+
+  .section-heading h2 {
+    margin-bottom: 6px;
+    font-size: 1.65rem;
+  }
+
+  .reference-table th {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .reference-table td {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .reference-note {
+    margin-top: 12px;
+  }
+
+  .method {
+    margin-top: 28px;
+    padding-top: 22px;
+  }
+
+  .method-heading {
+    margin-bottom: 18px;
+  }
+
+  .method-heading h2 {
+    font-size: 1.8rem;
+  }
+
+  .site-footer {
+    margin-top: 30px;
+    padding: 18px 0 24px;
+  }
+}
+
+@media (min-width: 480px) and (max-width: 700px) and (max-height: 640px) {
+  .converter-body {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    column-gap: 10px;
+    row-gap: 8px;
+    align-items: start;
+  }
+
+  .value-field {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .design-field {
+    grid-column: 2;
+    grid-row: 1;
+    padding-top: 0;
+    padding-left: 10px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  .preset-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .output-card,
+  .calc-note {
+    grid-column: 1 / -1;
   }
 }
 
