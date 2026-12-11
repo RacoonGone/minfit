@@ -764,6 +764,7 @@ main,
   border: 1px solid var(--line-strong);
   border-radius: 13px;
   background: var(--surface-2);
+  touch-action: manipulation;
   transition:
     border-color 160ms ease,
     box-shadow 160ms ease;

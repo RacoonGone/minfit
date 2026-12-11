@@ -1466,6 +1466,69 @@
       input.addEventListener("input", render);
     });
 
+    function selectValue() {
+      elements.valueInput.focus({ preventScroll: true });
+      elements.valueInput.select();
+    }
+
+    elements.valueShell.addEventListener("click", function (event) {
+      if (event.target !== elements.valueInput) {
+        elements.valueInput.focus({ preventScroll: true });
+      }
+    });
+
+    elements.valueShell.addEventListener("dblclick", function (event) {
+      event.preventDefault();
+      selectValue();
+    });
+
+    var lastTouchTapTime = 0;
+    var lastTouchTapX = 0;
+    var lastTouchTapY = 0;
+    var touchStartX = 0;
+    var touchStartY = 0;
+
+    elements.valueShell.addEventListener("touchstart", function (event) {
+      var touch = event.changedTouches[0];
+
+      if (touch) {
+        touchStartX = touch.clientX;
+        touchStartY = touch.clientY;
+      }
+    }, { passive: true });
+
+    elements.valueShell.addEventListener("touchend", function (event) {
+      var touch = event.changedTouches[0];
+
+      if (!touch) {
+        return;
+      }
+
+      var moved = Math.abs(touch.clientX - touchStartX) > 12 ||
+        Math.abs(touch.clientY - touchStartY) > 12;
+
+      if (moved) {
+        lastTouchTapTime = 0;
+        return;
+      }
+
+      var now = Date.now();
+      var isDoubleTap = now - lastTouchTapTime < 350 &&
+        Math.abs(touch.clientX - lastTouchTapX) < 32 &&
+        Math.abs(touch.clientY - lastTouchTapY) < 32;
+
+      if (isDoubleTap) {
+        lastTouchTapTime = 0;
+        event.preventDefault();
+        selectValue();
+        return;
+      }
+
+      lastTouchTapTime = now;
+      lastTouchTapX = touch.clientX;
+      lastTouchTapY = touch.clientY;
+    }, { passive: false });
+
     elements.copyButton.addEventListener("click", copyExpression);
 
     if ("ResizeObserver" in window) {
