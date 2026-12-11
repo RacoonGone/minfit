@@ -10,8 +10,22 @@
     <meta name="theme-color" content="#f4efe6" />
     <script>
       (function () {
+        var themes = {
+          light: { scheme: "light", color: "#f4efe6" },
+          dark: { scheme: "dark", color: "#18130e" },
+          "vscode-light": { scheme: "light", color: "#ffffff" },
+          "vscode-dark": { scheme: "dark", color: "#1e1e1e" },
+          monokai: { scheme: "dark", color: "#272822" },
+          "solarized-light": { scheme: "light", color: "#fdf6e3" },
+          "solarized-dark": { scheme: "dark", color: "#002b36" },
+          dracula: { scheme: "dark", color: "#282a36" },
+          nord: { scheme: "dark", color: "#2e3440" },
+          "one-dark": { scheme: "dark", color: "#282c34" },
+          "github-light": { scheme: "light", color: "#ffffff" },
+          "github-dark": { scheme: "dark", color: "#0d1117" }
+        };
         var choice = "light";
-        var resolved = "light";
+        var scale = 1;
 
         try {
           var raw = window.localStorage.getItem("minfit.settings");
@@ -19,32 +33,39 @@
 
           if (
             saved &&
-            (saved.theme === "light" ||
-              saved.theme === "dark" ||
-              saved.theme === "system")
+            (saved.theme === "system" || themes[saved.theme])
           ) {
             choice = saved.theme;
+          }
+
+          if (
+            saved &&
+            typeof saved.fontScale === "number" &&
+            Number.isFinite(saved.fontScale)
+          ) {
+            scale = Math.min(1.25, Math.max(0.85, saved.fontScale));
           }
         } catch (error) {
           // Storage can be unavailable; fall back to the light theme.
         }
 
-        if (choice === "system") {
-          resolved =
-            window.matchMedia &&
-            window.matchMedia("(prefers-color-scheme: dark)").matches
-              ? "dark"
-              : "light";
-        } else {
-          resolved = choice;
-        }
+        var prefersDark =
+          window.matchMedia &&
+          window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var resolved =
+          choice === "system" ? (prefersDark ? "dark" : "light") : choice;
+        var theme = themes[resolved] || themes.light;
 
         document.documentElement.setAttribute("data-theme", resolved);
         document.documentElement.setAttribute("data-theme-choice", choice);
+        document.documentElement.setAttribute("data-theme-scheme", theme.scheme);
+        document.documentElement.setAttribute("data-font-scale", String(scale));
+        document.documentElement.style.fontSize = scale * 16 + "px";
+        document.documentElement.style.colorScheme = theme.scheme;
 
         var themeColor = document.querySelector('meta[name="theme-color"]');
         if (themeColor) {
-          themeColor.setAttribute("content", resolved === "dark" ? "#18130e" : "#f4efe6");
+          themeColor.setAttribute("content", theme.color);
         }
       })();
     </script>
@@ -81,6 +102,20 @@
             <span class="status-dot" aria-hidden="true"></span>
             Local &amp; offline
           </span>
+
+          <button
+            type="button"
+            class="settings-trigger pin-trigger"
+            id="pinButton"
+            aria-pressed="false"
+            title="Keep the converter above other windows"
+            hidden
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M7.4 3.2h5.2M8.2 3.2v4.1L5.7 10h8.6L11.8 7.3V3.2M10 10v6.8"></path>
+            </svg>
+            <span class="settings-trigger-label" id="pinButtonLabel">Pin on top</span>
+          </button>
 
           <button
             type="button"
@@ -516,12 +551,85 @@
           <section class="settings-group" aria-labelledby="settingsThemeLabel">
             <div class="settings-group-head">
               <h3 id="settingsThemeLabel">Appearance</h3>
-              <p>Choose the warm light canvas or a low-glare dark one.</p>
+              <p>Pick the warm canvas, a VS Code-inspired palette, or follow your system.</p>
             </div>
-            <div class="choice-row choice-row-three" role="group" aria-labelledby="settingsThemeLabel">
-              <button type="button" class="choice-btn" data-theme-choice="light" aria-pressed="true">Light</button>
-              <button type="button" class="choice-btn" data-theme-choice="dark" aria-pressed="false">Dark</button>
-              <button type="button" class="choice-btn" data-theme-choice="system" aria-pressed="false">System</button>
+            <div class="theme-grid" role="group" aria-labelledby="settingsThemeLabel">
+              <button type="button" class="theme-choice" data-theme-choice="light" aria-pressed="true" title="Warm Light">
+                <span class="theme-swatch" style="--sw-bg: #f4efe6; --sw-surface: #fffcf6; --sw-accent: #f45300" aria-hidden="true"></span>
+                <span class="theme-name">Warm Light</span>
+              </button>
+              <button type="button" class="theme-choice" data-theme-choice="dark" aria-pressed="false" title="Warm Dark">
+                <span class="theme-swatch" style="--sw-bg: #18130e; --sw-surface: #211b15; --sw-accent: #ff6a1f" aria-hidden="true"></span>
+                <span class="theme-name">Warm Dark</span>
+              </button>
+              <button type="button" class="theme-choice" data-theme-choice="system" aria-pressed="false" title="Match the operating system">
+                <span class="theme-swatch" style="--sw-bg: linear-gradient(135deg, #f4efe6 0 50%, #18130e 50% 100%); --sw-surface: #8f877b; --sw-accent: #f45300" aria-hidden="true"></span>
+                <span class="theme-name">System</span>
+              </button>
+              <button type="button" class="theme-choice" data-theme-choice="vscode-light" aria-pressed="false" title="VS Code Light">
+                <span class="theme-swatch" style="--sw-bg: #ffffff; --sw-surface: #f3f3f3; --sw-accent: #007acc" aria-hidden="true"></span>
+                <span class="theme-name">VS Code Light</span>
+              </button>
+              <button type="button" class="theme-choice" data-theme-choice="vscode-dark" aria-pressed="false" title="VS Code Dark">
+                <span class="theme-swatch" style="--sw-bg: #1e1e1e; --sw-surface: #252526; --sw-accent: #3794ff" aria-hidden="true"></span>
+                <span class="theme-name">VS Code Dark</span>
+              </button>
+              <button type="button" class="theme-choice" data-theme-choice="monokai" aria-pressed="false" title="Monokai">
+                <span class="theme-swatch" style="--sw-bg: #272822; --sw-surface: #3e3d32; --sw-accent: #fd971f" aria-hidden="true"></span>
+                <span class="theme-name">Monokai</span>
+              </button>
+              <button type="button" class="theme-choice" data-theme-choice="solarized-light" aria-pressed="false" title="Solarized Light">
+                <span class="theme-swatch" style="--sw-bg: #fdf6e3; --sw-surface: #eee8d5; --sw-accent: #268bd2" aria-hidden="true"></span>
+                <span class="theme-name">Solarized Light</span>
+              </button>
+              <button type="button" class="theme-choice" data-theme-choice="solarized-dark" aria-pressed="false" title="Solarized Dark">
+                <span class="theme-swatch" style="--sw-bg: #002b36; --sw-surface: #073642; --sw-accent: #268bd2" aria-hidden="true"></span>
+                <span class="theme-name">Solarized Dark</span>
+              </button>
+              <button type="button" class="theme-choice" data-theme-choice="dracula" aria-pressed="false" title="Dracula">
+                <span class="theme-swatch" style="--sw-bg: #282a36; --sw-surface: #44475a; --sw-accent: #bd93f9" aria-hidden="true"></span>
+                <span class="theme-name">Dracula</span>
+              </button>
+              <button type="button" class="theme-choice" data-theme-choice="nord" aria-pressed="false" title="Nord">
+                <span class="theme-swatch" style="--sw-bg: #2e3440; --sw-surface: #434c5e; --sw-accent: #88c0d0" aria-hidden="true"></span>
+                <span class="theme-name">Nord</span>
+              </button>
+              <button type="button" class="theme-choice" data-theme-choice="one-dark" aria-pressed="false" title="One Dark">
+                <span class="theme-swatch" style="--sw-bg: #282c34; --sw-surface: #3a404c; --sw-accent: #61afef" aria-hidden="true"></span>
+                <span class="theme-name">One Dark</span>
+              </button>
+              <button type="button" class="theme-choice" data-theme-choice="github-light" aria-pressed="false" title="GitHub Light">
+                <span class="theme-swatch" style="--sw-bg: #ffffff; --sw-surface: #f6f8fa; --sw-accent: #0969da" aria-hidden="true"></span>
+                <span class="theme-name">GitHub Light</span>
+              </button>
+              <button type="button" class="theme-choice" data-theme-choice="github-dark" aria-pressed="false" title="GitHub Dark">
+                <span class="theme-swatch" style="--sw-bg: #0d1117; --sw-surface: #30363d; --sw-accent: #58a6ff" aria-hidden="true"></span>
+                <span class="theme-name">GitHub Dark</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="settings-group" aria-labelledby="settingsTextLabel">
+            <div class="settings-group-head">
+              <h3 id="settingsTextLabel">Text size</h3>
+              <p>Scale the interface text. The conversion math stays the same.</p>
+            </div>
+            <div class="settings-range-row">
+              <input
+                class="settings-range"
+                id="fontScaleInput"
+                type="range"
+                min="85"
+                max="125"
+                step="5"
+                value="100"
+                aria-labelledby="settingsTextLabel"
+              />
+              <output class="settings-range-value" id="fontScaleOutput" for="fontScaleInput">100%</output>
+            </div>
+            <div class="settings-range-scale" aria-hidden="true">
+              <span>Smaller</span>
+              <span>Larger</span>
             </div>
           </section>
 
@@ -556,6 +664,14 @@
               <p>Hide the parts you do not need. The converter stays available.</p>
             </div>
             <div class="settings-switch-list">
+              <label class="settings-switch" for="showHomeToggle">
+                <span class="settings-switch-copy">
+                  <strong>Home section</strong>
+                  <small>The title and intro above the converter.</small>
+                </span>
+                <input type="checkbox" id="showHomeToggle" checked />
+                <span class="switch-track" aria-hidden="true"><span></span></span>
+              </label>
               <label class="settings-switch" for="showFitTestToggle">
                 <span class="settings-switch-copy">
                   <strong>Fit test</strong>

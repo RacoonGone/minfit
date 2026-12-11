@@ -17,6 +17,8 @@
 
   var elements = {
     workspace: $("#converter"),
+    heroSection: $(".hero"),
+    converterPanel: $(".converter-panel"),
     unitToggle: $("#unitToggle"),
     modeButtons: $$("[data-unit-mode]"),
     valueInput: $("#valueInput"),
@@ -26,6 +28,7 @@
     scaleHint: $("#scaleHint"),
     designWidth: $("#designWidth"),
     designHeight: $("#designHeight"),
+    dimensionRow: $(".dimension-row"),
     ratioLabel: $("#ratioLabel"),
     ratioDecimal: $("#ratioDecimal"),
     designPresetButtons: $$("[data-design-w]"),
@@ -71,12 +74,17 @@
     navFormula: $("#navFormula"),
     settingsButton: $("#settingsButton"),
     settingsDialog: $("#settingsDialog"),
-    themeChoiceButtons: $$("[data-theme-choice]"),
+    themeChoiceButtons: $$("button[data-theme-choice]"),
     defaultUnitButtons: $$("[data-default-unit]"),
     showCalculationToggle: $("#showCalculationToggle"),
+    showHomeToggle: $("#showHomeToggle"),
     showFitTestToggle: $("#showFitTestToggle"),
     showReferenceToggle: $("#showReferenceToggle"),
     showMethodToggle: $("#showMethodToggle"),
+    fontScaleInput: $("#fontScaleInput"),
+    fontScaleOutput: $("#fontScaleOutput"),
+    pinButton: $("#pinButton"),
+    pinButtonLabel: $("#pinButtonLabel"),
     resetSettingsButton: $("#resetSettingsButton"),
     toast: $("#toast"),
     toastText: $("#toastText")
@@ -118,13 +126,31 @@
   var CUSTOM_PRESETS_STORAGE_KEY = "minfit.designPresets";
   var SETTINGS_STORAGE_KEY = "minfit.settings";
   var MAX_CUSTOM_PRESETS = 8;
+  var THEMES = {
+    light: { scheme: "light", color: "#f4efe6" },
+    dark: { scheme: "dark", color: "#18130e" },
+    "vscode-light": { scheme: "light", color: "#ffffff" },
+    "vscode-dark": { scheme: "dark", color: "#1e1e1e" },
+    monokai: { scheme: "dark", color: "#272822" },
+    "solarized-light": { scheme: "light", color: "#fdf6e3" },
+    "solarized-dark": { scheme: "dark", color: "#002b36" },
+    dracula: { scheme: "dark", color: "#282a36" },
+    nord: { scheme: "dark", color: "#2e3440" },
+    "one-dark": { scheme: "dark", color: "#282c34" },
+    "github-light": { scheme: "light", color: "#ffffff" },
+    "github-dark": { scheme: "dark", color: "#0d1117" }
+  };
+  var MIN_FONT_SCALE = 0.85;
+  var MAX_FONT_SCALE = 1.25;
   var DEFAULT_SETTINGS = {
     theme: "light",
     defaultUnit: "vw",
     showCalculation: true,
+    showHome: true,
     showFitTest: true,
     showReference: true,
-    showMethod: true
+    showMethod: true,
+    fontScale: 1
   };
   var systemThemeQuery =
     typeof window.matchMedia === "function"
@@ -215,11 +241,17 @@
       theme: DEFAULT_SETTINGS.theme,
       defaultUnit: DEFAULT_SETTINGS.defaultUnit,
       showCalculation: DEFAULT_SETTINGS.showCalculation,
+      showHome: DEFAULT_SETTINGS.showHome,
       showFitTest: DEFAULT_SETTINGS.showFitTest,
       showReference: DEFAULT_SETTINGS.showReference,
-      showMethod: DEFAULT_SETTINGS.showMethod
+      showMethod: DEFAULT_SETTINGS.showMethod,
+      fontScale: DEFAULT_SETTINGS.fontScale
     },
     resolvedTheme: DEFAULT_SETTINGS.theme,
+    resolvedScheme: "light",
+    pipWindow: null,
+    pipPlaceholder: null,
+    pipReturn: null,
     copyTimer: null,
     toastTimer: null
   };
@@ -427,9 +459,11 @@
       theme: DEFAULT_SETTINGS.theme,
       defaultUnit: DEFAULT_SETTINGS.defaultUnit,
       showCalculation: DEFAULT_SETTINGS.showCalculation,
+      showHome: DEFAULT_SETTINGS.showHome,
       showFitTest: DEFAULT_SETTINGS.showFitTest,
       showReference: DEFAULT_SETTINGS.showReference,
-      showMethod: DEFAULT_SETTINGS.showMethod
+      showMethod: DEFAULT_SETTINGS.showMethod,
+      fontScale: DEFAULT_SETTINGS.fontScale
     };
 
     try {
@@ -445,11 +479,7 @@
         return settings;
       }
 
-      if (
-        saved.theme === "light" ||
-        saved.theme === "dark" ||
-        saved.theme === "system"
-      ) {
+      if (saved.theme === "system" || THEMES[saved.theme]) {
         settings.theme = saved.theme;
       }
 
@@ -464,6 +494,20 @@
 
       if (typeof saved.showCalculation === "boolean") {
         settings.showCalculation = saved.showCalculation;
+      }
+
+      if (typeof saved.showHome === "boolean") {
+        settings.showHome = saved.showHome;
+      }
+
+      if (
+        typeof saved.fontScale === "number" &&
+        Number.isFinite(saved.fontScale)
+      ) {
+        settings.fontScale = Math.min(
+          MAX_FONT_SCALE,
+          Math.max(MIN_FONT_SCALE, saved.fontScale)
+        );
       }
 
       if (typeof saved.showFitTest === "boolean") {
@@ -492,9 +536,11 @@
           theme: state.settings.theme,
           defaultUnit: state.settings.defaultUnit,
           showCalculation: state.settings.showCalculation,
+          showHome: state.settings.showHome,
           showFitTest: state.settings.showFitTest,
           showReference: state.settings.showReference,
-          showMethod: state.settings.showMethod
+          showMethod: state.settings.showMethod,
+          fontScale: state.settings.fontScale
         })
       );
       return true;
@@ -508,7 +554,11 @@
       return systemThemeQuery && systemThemeQuery.matches ? "dark" : "light";
     }
 
-    return choice === "dark" ? "dark" : "light";
+    return THEMES[choice] ? choice : "light";
+  }
+
+  function themeScheme(theme) {
+    return THEMES[theme] ? THEMES[theme].scheme : "light";
   }
 
   function handleSystemThemeChange() {
@@ -531,17 +581,30 @@
 
   function applyTheme() {
     var resolved = resolveTheme(state.settings.theme);
+    var scheme = themeScheme(resolved);
+    var theme = THEMES[resolved] || THEMES.light;
     state.resolvedTheme = resolved;
+    state.resolvedScheme = scheme;
 
     document.documentElement.setAttribute("data-theme", resolved);
     document.documentElement.setAttribute("data-theme-choice", state.settings.theme);
+    document.documentElement.setAttribute("data-theme-scheme", scheme);
+    document.documentElement.style.colorScheme = scheme;
 
     var themeColor = document.querySelector('meta[name="theme-color"]');
     if (themeColor) {
-      themeColor.setAttribute("content", resolved === "dark" ? "#18130e" : "#f4efe6");
+      themeColor.setAttribute("content", theme.color);
     }
 
     updatePreviewTheme();
+    syncPipTheme();
+  }
+
+  function applyFontScale() {
+    var scale = state.settings.fontScale;
+    document.documentElement.style.fontSize = scale * 16 + "px";
+    document.documentElement.setAttribute("data-font-scale", String(scale));
+    syncPipFontScale();
   }
 
   function formatInputValue(value) {
@@ -586,15 +649,22 @@
       button.setAttribute("aria-pressed", active ? "true" : "false");
     });
 
+    var scalePercent = Math.round(state.settings.fontScale * 100);
+
     elements.showCalculationToggle.checked = state.settings.showCalculation;
+    elements.showHomeToggle.checked = state.settings.showHome;
     elements.showFitTestToggle.checked = state.settings.showFitTest;
     elements.showReferenceToggle.checked = state.settings.showReference;
     elements.showMethodToggle.checked = state.settings.showMethod;
+    elements.fontScaleInput.value = String(scalePercent);
+    elements.fontScaleInput.setAttribute("aria-valuetext", scalePercent + "%");
+    elements.fontScaleOutput.textContent = scalePercent + "%";
     elements.calcNote.hidden = !state.settings.showCalculation;
     applySectionVisibility();
   }
 
   function applySectionVisibility() {
+    elements.heroSection.hidden = !state.settings.showHome;
     elements.previewPanel.hidden = !state.settings.showFitTest;
     elements.referenceSection.hidden = !state.settings.showReference;
     elements.methodSection.hidden = !state.settings.showMethod;
@@ -757,7 +827,10 @@
     elements.valueShell.classList.toggle("is-invalid", !valueIsValid);
     markInvalid(elements.designWidth, !dimensionsAreValid);
     markInvalid(elements.designHeight, !dimensionsAreValid);
-    $(".dimension-row").classList.toggle("is-invalid", !dimensionsAreValid);
+    elements.dimensionRow.classList.toggle(
+      "is-invalid",
+      !dimensionsAreValid
+    );
 
     elements.outputCard.classList.toggle("is-invalid", !conversion);
     elements.copyButton.disabled = !conversion;
@@ -1110,7 +1183,7 @@
       return;
     }
 
-    frameDocument.documentElement.setAttribute("data-theme", state.resolvedTheme);
+    frameDocument.documentElement.setAttribute("data-theme", state.resolvedScheme);
   }
 
   function updatePreviewFrame() {
@@ -1125,7 +1198,7 @@
     }
 
     var root = frameDocument.documentElement;
-    root.setAttribute("data-theme", state.resolvedTheme);
+    root.setAttribute("data-theme", state.resolvedScheme);
 
     if (!state.conversion || !state.preview) {
       root.style.setProperty("--test-size", "0px");
@@ -1345,7 +1418,7 @@
   function setThemeChoice(choice) {
     if (
       state.settings.theme === choice ||
-      (choice !== "light" && choice !== "dark" && choice !== "system")
+      (choice !== "system" && !THEMES[choice])
     ) {
       return;
     }
@@ -1353,6 +1426,26 @@
     state.settings.theme = choice;
     persistSettings();
     applyTheme();
+    updateSettingsUI();
+  }
+
+  function setFontScale(scale) {
+    var nextScale = Number(scale);
+
+    if (!Number.isFinite(nextScale)) {
+      return;
+    }
+
+    nextScale = Math.min(MAX_FONT_SCALE, Math.max(MIN_FONT_SCALE, nextScale));
+    nextScale = Math.round(nextScale * 100) / 100;
+
+    if (state.settings.fontScale === nextScale) {
+      return;
+    }
+
+    state.settings.fontScale = nextScale;
+    persistSettings();
+    applyFontScale();
     updateSettingsUI();
   }
 
@@ -1382,6 +1475,7 @@
 
   function setShowSection(key, show) {
     if (
+      key !== "showHome" &&
       key !== "showFitTest" &&
       key !== "showReference" &&
       key !== "showMethod"
@@ -1398,12 +1492,15 @@
     state.settings.theme = DEFAULT_SETTINGS.theme;
     state.settings.defaultUnit = DEFAULT_SETTINGS.defaultUnit;
     state.settings.showCalculation = DEFAULT_SETTINGS.showCalculation;
+    state.settings.showHome = DEFAULT_SETTINGS.showHome;
     state.settings.showFitTest = DEFAULT_SETTINGS.showFitTest;
     state.settings.showReference = DEFAULT_SETTINGS.showReference;
     state.settings.showMethod = DEFAULT_SETTINGS.showMethod;
+    state.settings.fontScale = DEFAULT_SETTINGS.fontScale;
 
     persistSettings();
     applyTheme();
+    applyFontScale();
 
     if (state.mode !== state.settings.defaultUnit) {
       switchMode(state.settings.defaultUnit);
@@ -1424,6 +1521,238 @@
       elements.settingsDialog.showModal();
     } else {
       elements.settingsDialog.setAttribute("open", "");
+    }
+  }
+
+  function supportsPinnedWindow() {
+    return Boolean(
+      window.isSecureContext &&
+      window.documentPictureInPicture &&
+      typeof window.documentPictureInPicture.requestWindow === "function"
+    );
+  }
+
+  function syncPipTheme() {
+    if (!state.pipWindow) {
+      return;
+    }
+
+    var pipDocument = state.pipWindow.document;
+
+    if (!pipDocument || !pipDocument.documentElement) {
+      return;
+    }
+
+    var theme = THEMES[state.resolvedTheme] || THEMES.light;
+
+    pipDocument.documentElement.setAttribute("data-theme", state.resolvedTheme);
+    pipDocument.documentElement.setAttribute(
+      "data-theme-choice",
+      state.settings.theme
+    );
+    pipDocument.documentElement.setAttribute("data-theme-scheme", theme.scheme);
+    pipDocument.documentElement.style.colorScheme = theme.scheme;
+
+    var themeColor = pipDocument.querySelector('meta[name="theme-color"]');
+
+    if (!themeColor) {
+      themeColor = pipDocument.createElement("meta");
+      themeColor.setAttribute("name", "theme-color");
+      pipDocument.head.appendChild(themeColor);
+    }
+
+    themeColor.setAttribute("content", theme.color);
+  }
+
+  function syncPipFontScale() {
+    if (!state.pipWindow) {
+      return;
+    }
+
+    var pipDocument = state.pipWindow.document;
+
+    if (!pipDocument || !pipDocument.documentElement) {
+      return;
+    }
+
+    pipDocument.documentElement.style.fontSize =
+      state.settings.fontScale * 16 + "px";
+    pipDocument.documentElement.setAttribute(
+      "data-font-scale",
+      String(state.settings.fontScale)
+    );
+  }
+
+  function updatePinButton(pinned) {
+    elements.pinButton.classList.toggle("is-active", pinned);
+    elements.pinButton.setAttribute("aria-pressed", pinned ? "true" : "false");
+    elements.pinButton.setAttribute(
+      "title",
+      pinned
+        ? "Bring the converter back to the page"
+        : "Keep the converter above other windows"
+    );
+    elements.pinButtonLabel.textContent = pinned ? "Bring back" : "Pin on top";
+  }
+
+  function createPipBar() {
+    var pipDocument = state.pipWindow.document;
+    var bar = pipDocument.createElement("div");
+    bar.className = "pip-bar";
+    bar.innerHTML =
+      '<span class="pip-bar-brand">' +
+      '<span class="brand-mark" aria-hidden="true">m()</span>' +
+      '<span class="pip-bar-copy"><strong>minfit</strong>' +
+      "<small>Pinned above other apps</small></span></span>" +
+      '<button type="button" class="pip-return" aria-label="Bring the converter back to the page">Bring back</button>';
+    bar.querySelector(".pip-return").addEventListener(
+      "click",
+      restorePinnedConverter
+    );
+    return bar;
+  }
+
+  function createPipPlaceholder() {
+    var placeholder = document.createElement("article");
+    placeholder.className = "panel pip-placeholder";
+    placeholder.innerHTML =
+      '<div class="pip-placeholder-inner">' +
+      '<span class="brand-mark" aria-hidden="true">m()</span>' +
+      '<div class="pip-placeholder-copy"><strong>Converter is pinned on top</strong>' +
+      "<p>Use the floating minfit window while you work in other apps.</p></div>" +
+      '<button type="button" class="pip-return">Bring it back</button>' +
+      "</div>";
+    placeholder.querySelector(".pip-return").addEventListener(
+      "click",
+      restorePinnedConverter
+    );
+    return placeholder;
+  }
+
+  async function pinConverter() {
+    if (state.pipWindow) {
+      restorePinnedConverter();
+      return;
+    }
+
+    if (!supportsPinnedWindow()) {
+      showToast("Pinned windows need Chrome or Edge");
+      return;
+    }
+
+    var pipWindow;
+
+    try {
+      pipWindow = await window.documentPictureInPicture.requestWindow({
+        width: 480,
+        height: 720
+      });
+    } catch (error) {
+      showToast("Could not open the pinned window");
+      return;
+    }
+
+    state.pipWindow = pipWindow;
+    state.pipReturn = {
+      parent: elements.converterPanel.parentNode,
+      next: elements.converterPanel.nextSibling
+    };
+    state.pipPlaceholder = createPipPlaceholder();
+
+    var pipDocument = pipWindow.document;
+
+    pipDocument.title = "minfit · pinned";
+
+    var charset = pipDocument.createElement("meta");
+    charset.setAttribute("charset", "utf-8");
+    pipDocument.head.appendChild(charset);
+
+    var viewport = pipDocument.createElement("meta");
+    viewport.setAttribute("name", "viewport");
+    viewport.setAttribute("content", "width=device-width, initial-scale=1");
+    pipDocument.head.appendChild(viewport);
+
+    var base = pipDocument.createElement("base");
+    base.href = document.baseURI;
+    pipDocument.head.appendChild(base);
+
+    $$('link[rel="stylesheet"]').forEach(function (link) {
+      var copy = pipDocument.createElement("link");
+      copy.rel = "stylesheet";
+      copy.href = link.href;
+      pipDocument.head.appendChild(copy);
+    });
+
+    $$("style").forEach(function (style) {
+      var copy = pipDocument.createElement("style");
+      copy.textContent = style.textContent;
+      pipDocument.head.appendChild(copy);
+    });
+
+    if (!pipDocument.body) {
+      pipDocument.documentElement.appendChild(pipDocument.createElement("body"));
+    }
+
+    pipDocument.body.className = "pip-body";
+    pipDocument.body.appendChild(createPipBar());
+    state.pipReturn.parent.insertBefore(
+      state.pipPlaceholder,
+      elements.converterPanel
+    );
+    pipDocument.body.appendChild(elements.converterPanel);
+    pipDocument.body.appendChild(elements.toast);
+
+    elements.workspace.classList.add("is-pinned");
+    document.body.classList.add("is-pinned");
+    updatePinButton(true);
+    syncPipTheme();
+    syncPipFontScale();
+
+    pipWindow.addEventListener("pagehide", function () {
+      restorePinnedConverter();
+    });
+
+    window.requestAnimationFrame(function () {
+      if (state.pipWindow !== pipWindow) {
+        return;
+      }
+
+      var input = pipDocument.getElementById("valueInput");
+
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    });
+  }
+
+  function restorePinnedConverter() {
+    var pipWindow = state.pipWindow;
+    var pipReturn = state.pipReturn;
+    var placeholder = state.pipPlaceholder;
+
+    if (!pipWindow || !pipReturn) {
+      return;
+    }
+
+    state.pipWindow = null;
+    state.pipReturn = null;
+    state.pipPlaceholder = null;
+
+    if (placeholder && placeholder.parentNode) {
+      placeholder.parentNode.insertBefore(elements.converterPanel, placeholder);
+      placeholder.remove();
+    } else if (pipReturn.parent) {
+      pipReturn.parent.insertBefore(elements.converterPanel, pipReturn.next);
+    }
+
+    document.body.appendChild(elements.toast);
+    elements.workspace.classList.remove("is-pinned");
+    document.body.classList.remove("is-pinned");
+    updatePinButton(false);
+
+    if (!pipWindow.closed) {
+      pipWindow.close();
     }
   }
 
@@ -1483,6 +1812,8 @@
 
     elements.settingsButton.addEventListener("click", openSettings);
 
+    elements.pinButton.addEventListener("click", pinConverter);
+
     elements.themeChoiceButtons.forEach(function (button) {
       button.addEventListener("click", function () {
         setThemeChoice(button.getAttribute("data-theme-choice"));
@@ -1499,7 +1830,12 @@
       setShowCalculation(elements.showCalculationToggle.checked);
     });
 
+    elements.fontScaleInput.addEventListener("input", function () {
+      setFontScale(Number(elements.fontScaleInput.value) / 100);
+    });
+
     [
+      [elements.showHomeToggle, "showHome"],
       [elements.showFitTestToggle, "showFitTest"],
       [elements.showReferenceToggle, "showReference"],
       [elements.showMethodToggle, "showMethod"]
@@ -1627,7 +1963,11 @@
     state.settings = loadSettings();
     state.mode = state.settings.defaultUnit;
     applyTheme();
+    applyFontScale();
     bindSystemThemeListener();
+
+    elements.pinButton.hidden = !supportsPinnedWindow();
+    updatePinButton(false);
 
     var savedDesign = loadSavedDesign();
 

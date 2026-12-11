@@ -28,7 +28,8 @@ Then visit <http://127.0.0.1:4173>. Everything (including fonts) is local and th
 - Copy the generated expression with **Copy CSS**.
 - Use the reference table to compare common values for the selected input unit at the current design canvas.
 - Use **Fit test** to load the generated expression in a virtual viewport. The iframe is set to the selected viewport's real CSS dimensions, scaled to fit the stage; the readouts show actual rendered pixels.
-- Open **Settings** to choose the appearance, the unit used when the page opens, whether to show calculation steps, and which page sections to keep visible.
+- Use **Pin on top** to keep the converter in a floating window above other apps while you work elsewhere.
+- Open **Settings** to choose a theme, adjust the text size, pick the unit used when the page opens, and decide which page sections to keep visible.
 - In a narrow or short window, the page switches to a dense layout that keeps the input value, design size, and CSS output together. The optional sections stay available below, and the compact layout returns to the full presentation when there is enough room.
 
 `rem` uses a fixed 16px root size. The generated `min(vh, vw)` value is still anchored to the design canvas, so it scales with the frame on other screens instead of staying at a fixed pixel size.
@@ -37,12 +38,19 @@ Then visit <http://127.0.0.1:4173>. Everything (including fonts) is local and th
 
 The header settings button opens a small preferences dialog:
 
-- **Appearance** — light, dark, or system. The dark theme keeps the same warm editorial palette instead of switching to a cold neon look.
+- **Appearance** — keep the original warm light or dark palette, follow the system setting, or pick a VS Code-inspired theme: VS Code Light, VS Code Dark, Monokai, Solarized Light, Solarized Dark, Dracula, Nord, One Dark, GitHub Light, or GitHub Dark.
+- **Text size** — scale the interface text from 85% to 125%. The converter's rem math still uses a fixed 16px root, so generated expressions do not change with the slider.
 - **Default input unit** — `px`, `vw`, `vh`, or `rem`. The saved unit is used the next time the page opens, and choosing it in settings also switches the current converter.
 - **Calculation steps** — show or hide the working under the CSS output.
-- **Page sections** — independently show or hide the fit test, the common-values reference table, and the how-the-math-works section. Hiding sections also removes their header links. The converter itself always stays available.
+- **Page sections** — independently show or hide the home/title section, the fit test, the common-values reference table, and the how-the-math-works section. Hiding sections also removes their header links. The converter itself always stays available.
 
-Settings save automatically and are applied in the document head before styles paint, so a saved dark theme does not flash the light theme on load. If storage is unavailable, settings still work for the current session.
+Settings save automatically and are applied in the document head before styles paint, so a saved theme and text size do not flash the defaults on load. If storage is unavailable, settings still work for the current session.
+
+## Pinned window
+
+The **Pin on top** button moves the converter into a floating window that stays above other applications. The page keeps a small placeholder in its place; use **Bring back** there, the button in the floating window, or the header pin button to return the converter.
+
+Pinning uses the Document Picture-in-Picture API and is available in Chromium-based browsers such as Chrome and Edge. The button stays hidden where the API is unavailable. The floating window keeps the live converter, saved presets, copy action, and theme and text-size settings in sync with the page.
 
 ## How it works
 
@@ -86,20 +94,20 @@ All preferences stay in this browser:
 
 | Key | Contents |
 | --- | --- |
-| `minfit.settings` | `{ theme, defaultUnit, showCalculation, showFitTest, showReference, showMethod }` |
+| `minfit.settings` | `{ theme, defaultUnit, showCalculation, showHome, showFitTest, showReference, showMethod, fontScale }` |
 | `minfit.design` | Current design `{ width, height }` |
 | `minfit.designPresets` | Up to eight custom `{ width, height }` presets |
 
-Saved values are validated before they are restored. Invalid settings fall back to light appearance, `vw`, and visible calculation steps; invalid design data falls back to 1920 × 1080. Duplicate or malformed preset entries are ignored. If storage is unavailable, the converter keeps working for the current session with its defaults.
+Saved values are validated before they are restored. Invalid settings fall back to the warm light theme, `vw`, visible sections, and 100% text; invalid design data falls back to 1920 × 1080. Duplicate or malformed preset entries are ignored. If storage is unavailable, the converter keeps working for the current session with its defaults.
 
 ## Project files
 
 | File | Purpose |
 | --- | --- |
 | `index.html` | Semantic page markup and the settings dialog |
-| `styles.css` | Warm responsive UI, light/dark tokens, local font faces, reduced-motion support |
+| `styles.css` | Responsive UI, warm and VS Code-inspired theme tokens, pinned-window layout, local font faces, reduced-motion support |
 | `converter.js` | Pure conversion, formatting, and viewport-fit logic (UMD, also usable in Node) |
-| `app.js` | UI wiring, persisted settings and theme, dynamic table, saved design size and presets, clipboard, and scaled live preview |
+| `app.js` | UI wiring, persisted settings, themes and text size, pinned window, dynamic table, saved design size and presets, clipboard, and scaled live preview |
 | `assets/fonts/` | Locally hosted Space Grotesk and JetBrains Mono WOFF2 files plus OFL licenses |
 | `tests/converter.test.js` | Node test suite for the conversion engine |
 
