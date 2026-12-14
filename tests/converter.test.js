@@ -45,6 +45,27 @@ test("converts px into the matching min(vh, vw) expression", () => {
   assert.equal(result.designPx, 100);
 });
 
+test("converts percentages of the design width into min(vh, vw)", () => {
+  const result = converter.convert({
+    ...DESIGN,
+    mode: "percent",
+    value: 10
+  });
+
+  assert.ok(result);
+  assert.equal(result.expression, "min(17.7778vh, 10vw)");
+  assert.equal(converter.formatNumber(result.designPx, 4), "192");
+
+  const portrait = converter.convert({
+    mode: "percent",
+    value: 10,
+    designWidth: 1080,
+    designHeight: 1920
+  });
+  assert.equal(portrait.expression, "min(5.625vh, 10vw)");
+  assert.equal(converter.formatNumber(portrait.designPx, 4), "108");
+});
+
 test("converts vh into the matching min(vh, vw) expression", () => {
   const result = converter.convert({
     ...DESIGN,
@@ -180,6 +201,15 @@ test("converts negative inputs as negative min() coefficients", () => {
   assert.equal(rem.expression, "min(-2.963vh, -1.6667vw)");
   assert.equal(rem.magnitudeExpression, "max(2.963vh, 1.6667vw)");
   assert.equal(rem.designPx, -32);
+
+  const percent = converter.convert({
+    ...DESIGN,
+    mode: "percent",
+    value: -10
+  });
+  assert.equal(percent.expression, "min(-17.7778vh, -10vw)");
+  assert.equal(percent.magnitudeExpression, "max(17.7778vh, 10vw)");
+  assert.equal(percent.designPx, -192);
 
   const designViewport = converter.atViewport(vw, 1920, 1080);
   assert.equal(designViewport.control, "balanced");

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Convert px, vw, vh, or rem into aspect-aware CSS min(vh, vw) values that stay exact at your design size and fit every screen."
+      content="Convert px, %, vw, vh, or rem into aspect-aware CSS min(vh, vw) values that stay exact at your design size and fit every screen."
     />
     <meta name="theme-color" content="#f4efe6" />
     <script>
@@ -24,16 +24,97 @@
           "github-light": { scheme: "light", color: "#ffffff" },
           "github-dark": { scheme: "dark", color: "#0d1117" }
         };
+        var defaultCustom = {
+          scheme: "light",
+          bg: "#f4efe6",
+          surface: "#fffcf6",
+          ink: "#15120d",
+          accent: "#f45300",
+          navy: "#171e38"
+        };
+        var colorKeys = ["bg", "surface", "ink", "accent", "navy"];
         var choice = "light";
         var scale = 1;
+        var saved = null;
+
+        function isHex(value) {
+          return (
+            typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)
+          );
+        }
+
+        function normalizeCustom(theme) {
+          var custom = {
+            scheme: defaultCustom.scheme,
+            bg: defaultCustom.bg,
+            surface: defaultCustom.surface,
+            ink: defaultCustom.ink,
+            accent: defaultCustom.accent,
+            navy: defaultCustom.navy
+          };
+
+          if (theme && typeof theme === "object") {
+            if (theme.scheme === "light" || theme.scheme === "dark") {
+              custom.scheme = theme.scheme;
+            }
+
+            colorKeys.forEach(function (key) {
+              if (isHex(theme[key])) {
+                custom[key] = theme[key].toLowerCase();
+              }
+            });
+          }
+
+          return custom;
+        }
+
+        function luminance(hex) {
+          var channels = [1, 3, 5].map(function (start) {
+            var value = parseInt(hex.slice(start, start + 2), 16) / 255;
+            return value <= 0.03928
+              ? value / 12.92
+              : Math.pow((value + 0.055) / 1.055, 2.4);
+          });
+
+          return (
+            0.2126 * channels[0] +
+            0.7152 * channels[1] +
+            0.0722 * channels[2]
+          );
+        }
+
+        function contrastInk(hex) {
+          var light = luminance(hex);
+          var againstDark = (light + 0.05) / 0.05;
+          var againstLight = 1.05 / (light + 0.05);
+
+          return againstDark >= againstLight ? "#1a140d" : "#ffffff";
+        }
+
+        function applyCustom(root, custom) {
+          colorKeys.forEach(function (key) {
+            root.style.setProperty("--custom-" + key, custom[key]);
+          });
+
+          root.style.setProperty(
+            "--custom-on-accent",
+            contrastInk(custom.accent)
+          );
+          root.style.setProperty(
+            "--custom-on-navy",
+            contrastInk(custom.navy)
+          );
+        }
 
         try {
           var raw = window.localStorage.getItem("minfit.settings");
-          var saved = raw ? JSON.parse(raw) : null;
+          saved = raw ? JSON.parse(raw) : null;
 
           if (
             saved &&
-            (saved.theme === "system" || themes[saved.theme])
+            (saved.theme === "system" ||
+              saved.theme === "custom" ||
+              themes[saved.theme])
           ) {
             choice = saved.theme;
           }
@@ -54,7 +135,15 @@
           window.matchMedia("(prefers-color-scheme: dark)").matches;
         var resolved =
           choice === "system" ? (prefersDark ? "dark" : "light") : choice;
-        var theme = themes[resolved] || themes.light;
+        var custom = normalizeCustom(saved && saved.customTheme);
+        var theme;
+
+        if (resolved === "custom") {
+          theme = { scheme: custom.scheme, color: custom.bg };
+          applyCustom(document.documentElement, custom);
+        } else {
+          theme = themes[resolved] || themes.light;
+        }
 
         document.documentElement.setAttribute("data-theme", resolved);
         document.documentElement.setAttribute("data-theme-choice", choice);
@@ -69,7 +158,7 @@
         }
       })();
     </script>
-    <title>minfit — px / vw / vh / rem to min(vh, vw) converter</title>
+    <title>minfit — px / % / vw / vh / rem to min(vh, vw) converter</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff5c00'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='monospace' font-size='23' font-weight='700' fill='%2315120d'%3Em()%3C/text%3E%3C/svg%3E"
@@ -143,7 +232,7 @@
           <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Aspect-aware CSS sizing</p>
           <h1 id="hero-title">Convert once.<br /><span>Fit everywhere.</span></h1>
           <p class="hero-lede">
-            Turn px, vw, vh, or rem into a <code>min(vh, vw)</code> value that stays
+            Turn px, %, vw, vh, or rem into a <code>min(vh, vw)</code> value that stays
             exact at your design ratio and adapts gracefully to every other screen shape.
           </p>
           <div class="hero-chips" aria-label="Highlights">
@@ -186,6 +275,7 @@
 
             <div class="unit-toggle" id="unitToggle" role="group" aria-label="Input unit">
               <button type="button" data-unit-mode="px" aria-pressed="false">px</button>
+              <button type="button" data-unit-mode="percent" aria-pressed="false" title="Percent of design width">%</button>
               <button type="button" data-unit-mode="vw" aria-pressed="true" class="is-active">vw</button>
               <button type="button" data-unit-mode="vh" aria-pressed="false">vh</button>
               <button type="button" data-unit-mode="rem" aria-pressed="false">rem</button>
@@ -474,7 +564,7 @@
               <span class="step-count">01</span>
               <div>
                 <h3>Anchor to the canvas</h3>
-                <p>px, vw, vh, and rem all resolve to a pixel size on your design canvas. That shared measurement keeps unit switching consistent.</p>
+                <p>px, %, vw, vh, and rem all resolve to a pixel size on your design canvas. That shared measurement keeps unit switching consistent.</p>
               </div>
             </article>
             <article class="method-step">
@@ -510,7 +600,11 @@
               <span>From rem</span>
               <code>min((R × 16/H × 100)vh, (R × 16/W × 100)vw)</code>
             </div>
-            <p>W/H is your design ratio and rem uses a 16px root. Coefficients are rounded slightly for readability.</p>
+            <div class="equation-row">
+              <span>From %</span>
+              <code>min((V × W/H)vh, Vvw)</code>
+            </div>
+            <p>W/H is your design ratio, % is measured against the design width, and rem uses a 16px root. Coefficients are rounded slightly for readability.</p>
           </div>
         </div>
       </section>
@@ -551,7 +645,7 @@
           <section class="settings-group" aria-labelledby="settingsThemeLabel">
             <div class="settings-group-head">
               <h3 id="settingsThemeLabel">Appearance</h3>
-              <p>Pick the warm canvas, a VS Code-inspired palette, or follow your system.</p>
+              <p>Pick the warm canvas, a VS Code-inspired palette, build your own, or follow your system.</p>
             </div>
             <div class="theme-grid" role="group" aria-labelledby="settingsThemeLabel">
               <button type="button" class="theme-choice" data-theme-choice="light" aria-pressed="true" title="Warm Light">
@@ -565,6 +659,10 @@
               <button type="button" class="theme-choice" data-theme-choice="system" aria-pressed="false" title="Match the operating system">
                 <span class="theme-swatch" style="--sw-bg: linear-gradient(135deg, #f4efe6 0 50%, #18130e 50% 100%); --sw-surface: #8f877b; --sw-accent: #f45300" aria-hidden="true"></span>
                 <span class="theme-name">System</span>
+              </button>
+              <button type="button" class="theme-choice" data-theme-choice="custom" aria-pressed="false" title="Your custom theme">
+                <span class="theme-swatch" id="customThemeSwatch" style="--sw-bg: #f4efe6; --sw-surface: #fffcf6; --sw-accent: #f45300" aria-hidden="true"></span>
+                <span class="theme-name">Custom</span>
               </button>
               <button type="button" class="theme-choice" data-theme-choice="vscode-light" aria-pressed="false" title="VS Code Light">
                 <span class="theme-swatch" style="--sw-bg: #ffffff; --sw-surface: #f3f3f3; --sw-accent: #007acc" aria-hidden="true"></span>
@@ -609,6 +707,48 @@
             </div>
           </section>
 
+          <section class="settings-group" aria-labelledby="settingsCustomThemeLabel">
+            <div class="settings-group-head">
+              <h3 id="settingsCustomThemeLabel">Custom theme</h3>
+              <p>Five colors power your own palette. Editing any of them switches minfit to Custom.</p>
+            </div>
+            <div class="custom-theme-editor" id="customThemeEditor">
+              <div class="custom-color-grid">
+                <label class="custom-color-field">
+                  <span>Background</span>
+                  <input type="color" data-custom-color="bg" value="#f4efe6" aria-label="Custom theme background color" />
+                </label>
+                <label class="custom-color-field">
+                  <span>Surface</span>
+                  <input type="color" data-custom-color="surface" value="#fffcf6" aria-label="Custom theme surface color" />
+                </label>
+                <label class="custom-color-field">
+                  <span>Text</span>
+                  <input type="color" data-custom-color="ink" value="#15120d" aria-label="Custom theme text color" />
+                </label>
+                <label class="custom-color-field">
+                  <span>Accent</span>
+                  <input type="color" data-custom-color="accent" value="#f45300" aria-label="Custom theme accent color" />
+                </label>
+                <label class="custom-color-field">
+                  <span>Contrast</span>
+                  <input type="color" data-custom-color="navy" value="#171e38" aria-label="Custom theme contrast color" />
+                </label>
+              </div>
+              <div class="custom-scheme-row">
+                <span class="custom-scheme-label">Base</span>
+                <div class="choice-row choice-row-two" role="group" aria-label="Custom theme base scheme">
+                  <button type="button" class="choice-btn" data-custom-scheme="light" aria-pressed="true">Light</button>
+                  <button type="button" class="choice-btn" data-custom-scheme="dark" aria-pressed="false">Dark</button>
+                </div>
+              </div>
+              <div class="custom-theme-foot">
+                <span class="custom-theme-hint">Changes save instantly.</span>
+                <button type="button" class="settings-reset" id="resetCustomThemeButton">Reset colors</button>
+              </div>
+            </div>
+          </section>
+
           <section class="settings-group" aria-labelledby="settingsTextLabel">
             <div class="settings-group-head">
               <h3 id="settingsTextLabel">Text size</h3>
@@ -638,8 +778,9 @@
               <h3 id="settingsUnitLabel">Default input unit</h3>
               <p>The unit minfit opens with. Switching units in the converter stays temporary.</p>
             </div>
-            <div class="choice-row choice-row-four" role="group" aria-labelledby="settingsUnitLabel">
+            <div class="choice-row choice-row-five" role="group" aria-labelledby="settingsUnitLabel">
               <button type="button" class="choice-btn" data-default-unit="px" aria-pressed="false">px</button>
+              <button type="button" class="choice-btn" data-default-unit="percent" aria-pressed="false">%</button>
               <button type="button" class="choice-btn" data-default-unit="vw" aria-pressed="true">vw</button>
               <button type="button" class="choice-btn" data-default-unit="vh" aria-pressed="false">vh</button>
               <button type="button" class="choice-btn" data-default-unit="rem" aria-pressed="false">rem</button>

@@ -545,6 +545,82 @@
   --surface-hover: #1b2129;
 }
 
+/* User-built theme */
+
+:root[data-theme="custom"] {
+  color-scheme: light;
+  --bg: var(--custom-bg, #f4efe6);
+  --surface: var(--custom-surface, #fffcf6);
+  --ink: var(--custom-ink, #15120d);
+  --orange: var(--custom-accent, #f45300);
+  --navy: var(--custom-navy, #171e38);
+  --surface-2: color-mix(in srgb, var(--surface) 92%, var(--ink));
+  --surface-3: color-mix(in srgb, var(--surface) 84%, var(--ink));
+  --ink-soft: color-mix(in srgb, var(--ink) 90%, var(--bg));
+  --muted: color-mix(in srgb, var(--ink) 62%, var(--bg));
+  --muted-2: color-mix(in srgb, var(--ink) 46%, var(--bg));
+  --line: color-mix(in srgb, var(--bg) 90%, var(--ink));
+  --line-strong: color-mix(in srgb, var(--bg) 80%, var(--ink));
+  --orange-hover: color-mix(in srgb, var(--orange) 86%, var(--ink));
+  --orange-ink: color-mix(in srgb, var(--orange) 68%, var(--ink));
+  --orange-soft: color-mix(in srgb, var(--orange) 16%, var(--surface));
+  --navy-hover: color-mix(in srgb, var(--navy) 86%, var(--ink));
+  --navy-soft: color-mix(in srgb, var(--navy) 10%, var(--surface));
+  --green: #086b4a;
+  --green-soft: color-mix(in srgb, #086b4a 10%, var(--surface));
+  --purple: #6245c7;
+  --purple-soft: color-mix(in srgb, #6245c7 10%, var(--surface));
+  --coral: #c63f45;
+  --coral-soft: color-mix(in srgb, #c63f45 9%, var(--surface));
+  --focus: var(--orange);
+  --on-accent: var(--custom-on-accent, #1a140d);
+  --on-navy: var(--custom-on-navy, #ffffff);
+  --on-green: #ffffff;
+  --focus-ring: color-mix(in srgb, var(--orange) 12%, transparent);
+  --coral-ring: color-mix(in srgb, #c63f45 12%, transparent);
+  --punct: color-mix(in srgb, var(--ink) 46%, transparent);
+  --orange-border: color-mix(in srgb, var(--orange) 30%, var(--surface));
+  --orange-border-strong: color-mix(in srgb, var(--orange) 24%, transparent);
+  --orange-muted: color-mix(in srgb, var(--orange) 68%, var(--ink));
+  --orange-scroll: color-mix(in srgb, var(--orange) 26%, transparent);
+  --orange-divider: color-mix(in srgb, var(--orange) 16%, transparent);
+  --coral-border: color-mix(in srgb, #c63f45 28%, var(--surface));
+  --surface-hover: color-mix(in srgb, var(--surface) 96%, var(--ink));
+}
+
+:root[data-theme="custom"][data-theme-scheme="dark"] {
+  color-scheme: dark;
+  --surface-2: color-mix(in srgb, var(--surface) 94%, #ffffff);
+  --surface-3: color-mix(in srgb, var(--surface) 86%, #ffffff);
+  --ink-soft: color-mix(in srgb, var(--ink) 88%, var(--bg));
+  --muted: color-mix(in srgb, var(--ink) 68%, var(--bg));
+  --muted-2: color-mix(in srgb, var(--ink) 54%, var(--bg));
+  --line: color-mix(in srgb, var(--bg) 86%, #ffffff);
+  --line-strong: color-mix(in srgb, var(--bg) 72%, #ffffff);
+  --orange-hover: color-mix(in srgb, var(--orange) 84%, #ffffff);
+  --orange-ink: color-mix(in srgb, var(--orange) 74%, #ffffff);
+  --orange-soft: color-mix(in srgb, var(--orange) 18%, var(--bg));
+  --navy-hover: color-mix(in srgb, var(--navy) 84%, #ffffff);
+  --navy-soft: color-mix(in srgb, var(--navy) 16%, var(--bg));
+  --green: #6fcf9f;
+  --green-soft: color-mix(in srgb, #6fcf9f 16%, var(--bg));
+  --purple: #b9a7ff;
+  --purple-soft: color-mix(in srgb, #b9a7ff 15%, var(--bg));
+  --coral: #ff8b8e;
+  --coral-soft: color-mix(in srgb, #ff8b8e 14%, var(--bg));
+  --on-green: #0d1a13;
+  --focus-ring: color-mix(in srgb, var(--orange) 18%, transparent);
+  --coral-ring: color-mix(in srgb, #ff8b8e 16%, transparent);
+  --punct: color-mix(in srgb, var(--ink) 50%, transparent);
+  --orange-border: color-mix(in srgb, var(--orange) 30%, var(--bg));
+  --orange-border-strong: color-mix(in srgb, var(--orange) 26%, transparent);
+  --orange-muted: color-mix(in srgb, var(--orange) 74%, #ffffff);
+  --orange-scroll: color-mix(in srgb, var(--orange) 30%, transparent);
+  --orange-divider: color-mix(in srgb, var(--orange) 20%, transparent);
+  --coral-border: color-mix(in srgb, #ff8b8e 28%, var(--bg));
+  --surface-hover: color-mix(in srgb, var(--surface) 94%, #ffffff);
+}
+
 *,
 *::before,
 *::after {
@@ -2608,12 +2684,20 @@ main,
   background: var(--surface-2);
 }
 
+.choice-row-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .choice-row-three {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .choice-row-four {
   grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.choice-row-five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .choice-btn {
@@ -2724,6 +2808,113 @@ main,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.custom-theme-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.custom-theme-editor.is-active {
+  border-color: var(--orange);
+  box-shadow: inset 0 0 0 1px var(--orange);
+}
+
+.custom-color-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.custom-color-field {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.65625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.custom-color-field:last-child {
+  grid-column: 1 / -1;
+}
+
+.custom-color-field span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.custom-color-field input[type="color"] {
+  width: 29px;
+  height: 23px;
+  flex: 0 0 auto;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.custom-color-field input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.custom-color-field input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: 3px;
+}
+
+.custom-color-field input[type="color"]::-moz-color-swatch {
+  border: 0;
+  border-radius: 3px;
+}
+
+.custom-scheme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.custom-scheme-label {
+  color: var(--muted);
+  font-size: 0.65625rem;
+  font-weight: 600;
+}
+
+.custom-scheme-row .choice-row {
+  width: 136px;
+  flex: 0 0 auto;
+}
+
+.custom-theme-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.custom-theme-hint {
+  color: var(--muted-2);
+  font-size: 0.5625rem;
+  line-height: 1.3;
 }
 
 .settings-range-row {

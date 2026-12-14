@@ -115,7 +115,11 @@
       value === null ||
       designWidth === null ||
       designHeight === null ||
-      (mode !== "px" && mode !== "vw" && mode !== "vh" && mode !== "rem")
+      (mode !== "px" &&
+        mode !== "vw" &&
+        mode !== "vh" &&
+        mode !== "rem" &&
+        mode !== "percent")
     ) {
       return null;
     }
@@ -128,6 +132,10 @@
       vh = value * (designWidth / designHeight);
       vw = value;
       designPx = (value / 100) * designWidth;
+    } else if (mode === "percent") {
+      designPx = (value / 100) * designWidth;
+      vh = (designPx / designHeight) * 100;
+      vw = (designPx / designWidth) * 100;
     } else if (mode === "vh") {
       vh = value;
       vw = value * (designHeight / designWidth);

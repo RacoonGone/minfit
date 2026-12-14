@@ -75,6 +75,11 @@
     settingsButton: $("#settingsButton"),
     settingsDialog: $("#settingsDialog"),
     themeChoiceButtons: $$("button[data-theme-choice]"),
+    customThemeEditor: $("#customThemeEditor"),
+    customThemeSwatch: $("#customThemeSwatch"),
+    customColorInputs: $$("[data-custom-color]"),
+    customSchemeButtons: $$("[data-custom-scheme]"),
+    resetCustomThemeButton: $("#resetCustomThemeButton"),
     defaultUnitButtons: $$("[data-default-unit]"),
     showCalculationToggle: $("#showCalculationToggle"),
     showHomeToggle: $("#showHomeToggle"),
@@ -101,14 +106,24 @@
     px: [16, 24, 32, 48, 64, 100],
     vw: [1, 2, 5, 10, 25, 50],
     vh: [1, 2, 5, 10, 25, 50],
-    rem: [0.5, 1, 1.5, 2, 3, 4]
+    rem: [0.5, 1, 1.5, 2, 3, 4],
+    percent: [1, 2, 5, 10, 25, 50]
   };
 
   var MODE_LABELS = {
     px: "Input value in design pixels",
     vw: "Input value in viewport width units",
     vh: "Input value in viewport height units",
-    rem: "Input value in root em units"
+    rem: "Input value in root em units",
+    percent: "Input value as a percentage of the design width"
+  };
+
+  var MODE_UNITS = {
+    px: "px",
+    vw: "vw",
+    vh: "vh",
+    rem: "rem",
+    percent: "%"
   };
 
   var REFERENCE_NOTES = {
@@ -119,7 +134,9 @@
     px:
       "<strong>Pixel inputs are anchored to the design canvas.</strong> Changing the width or height redistributes the same pixel size between the vh and vw terms.",
     rem:
-      "<strong>1rem is treated as 16px.</strong> The pixel result is then mapped onto the design canvas, so changing the design size changes the coefficients, not the rem basis."
+      "<strong>1rem is treated as 16px.</strong> The pixel result is then mapped onto the design canvas, so changing the design size changes the coefficients, not the rem basis.",
+    percent:
+      "<strong>Percentages are measured against the design width.</strong> At 1920px, 10% is 192px and produces the same min(vh, vw) expression as 10vw."
   };
 
   var DESIGN_STORAGE_KEY = "minfit.design";
@@ -142,6 +159,87 @@
   };
   var MIN_FONT_SCALE = 0.85;
   var MAX_FONT_SCALE = 1.25;
+  var CUSTOM_COLOR_KEYS = ["bg", "surface", "ink", "accent", "navy"];
+  var DEFAULT_CUSTOM_THEME = {
+    scheme: "light",
+    bg: "#f4efe6",
+    surface: "#fffcf6",
+    ink: "#15120d",
+    accent: "#f45300",
+    navy: "#171e38"
+  };
+
+  function cloneCustomTheme(theme) {
+    return {
+      scheme: theme.scheme,
+      bg: theme.bg,
+      surface: theme.surface,
+      ink: theme.ink,
+      accent: theme.accent,
+      navy: theme.navy
+    };
+  }
+
+  function isHexColor(value) {
+    return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+  }
+
+  function normalizeCustomTheme(theme) {
+    var custom = cloneCustomTheme(DEFAULT_CUSTOM_THEME);
+
+    if (!theme || typeof theme !== "object") {
+      return custom;
+    }
+
+    if (theme.scheme === "light" || theme.scheme === "dark") {
+      custom.scheme = theme.scheme;
+    }
+
+    CUSTOM_COLOR_KEYS.forEach(function (key) {
+      if (isHexColor(theme[key])) {
+        custom[key] = theme[key].toLowerCase();
+      }
+    });
+
+    return custom;
+  }
+
+  function relativeLuminance(hex) {
+    var channels = [1, 3, 5].map(function (start) {
+      var value = parseInt(hex.slice(start, start + 2), 16) / 255;
+      return value <= 0.03928
+        ? value / 12.92
+        : Math.pow((value + 0.055) / 1.055, 2.4);
+    });
+
+    return (
+      0.2126 * channels[0] +
+      0.7152 * channels[1] +
+      0.0722 * channels[2]
+    );
+  }
+
+  function contrastInk(hex) {
+    var luminance = relativeLuminance(hex);
+    var againstDark = (luminance + 0.05) / 0.05;
+    var againstLight = 1.05 / (luminance + 0.05);
+
+    return againstDark >= againstLight ? "#1a140d" : "#ffffff";
+  }
+
+  function applyCustomThemeVars(root, theme) {
+    if (!root || !root.style) {
+      return;
+    }
+
+    CUSTOM_COLOR_KEYS.forEach(function (key) {
+      root.style.setProperty("--custom-" + key, theme[key]);
+    });
+
+    root.style.setProperty("--custom-on-accent", contrastInk(theme.accent));
+    root.style.setProperty("--custom-on-navy", contrastInk(theme.navy));
+  }
+
   var DEFAULT_SETTINGS = {
     theme: "light",
     defaultUnit: "vw",
@@ -150,7 +248,8 @@
     showFitTest: true,
     showReference: true,
     showMethod: true,
-    fontScale: 1
+    fontScale: 1,
+    customTheme: cloneCustomTheme(DEFAULT_CUSTOM_THEME)
   };
   var systemThemeQuery =
     typeof window.matchMedia === "function"
@@ -245,7 +344,8 @@
       showFitTest: DEFAULT_SETTINGS.showFitTest,
       showReference: DEFAULT_SETTINGS.showReference,
       showMethod: DEFAULT_SETTINGS.showMethod,
-      fontScale: DEFAULT_SETTINGS.fontScale
+      fontScale: DEFAULT_SETTINGS.fontScale,
+      customTheme: cloneCustomTheme(DEFAULT_CUSTOM_THEME)
     },
     resolvedTheme: DEFAULT_SETTINGS.theme,
     resolvedScheme: "light",
@@ -316,7 +416,7 @@
   }
 
   function designPixels(value, mode, design) {
-    if (mode === "vw") {
+    if (mode === "vw" || mode === "percent") {
       return (value / 100) * design.width;
     }
     if (mode === "vh") {
@@ -329,7 +429,7 @@
   }
 
   function designValue(pixels, mode, design) {
-    if (mode === "vw") {
+    if (mode === "vw" || mode === "percent") {
       return (pixels / design.width) * 100;
     }
     if (mode === "vh") {
@@ -463,7 +563,8 @@
       showFitTest: DEFAULT_SETTINGS.showFitTest,
       showReference: DEFAULT_SETTINGS.showReference,
       showMethod: DEFAULT_SETTINGS.showMethod,
-      fontScale: DEFAULT_SETTINGS.fontScale
+      fontScale: DEFAULT_SETTINGS.fontScale,
+      customTheme: cloneCustomTheme(DEFAULT_SETTINGS.customTheme)
     };
 
     try {
@@ -479,7 +580,11 @@
         return settings;
       }
 
-      if (saved.theme === "system" || THEMES[saved.theme]) {
+      if (
+        saved.theme === "system" ||
+        saved.theme === "custom" ||
+        THEMES[saved.theme]
+      ) {
         settings.theme = saved.theme;
       }
 
@@ -487,10 +592,13 @@
         saved.defaultUnit === "px" ||
         saved.defaultUnit === "vw" ||
         saved.defaultUnit === "vh" ||
-        saved.defaultUnit === "rem"
+        saved.defaultUnit === "rem" ||
+        saved.defaultUnit === "percent"
       ) {
         settings.defaultUnit = saved.defaultUnit;
       }
+
+      settings.customTheme = normalizeCustomTheme(saved.customTheme);
 
       if (typeof saved.showCalculation === "boolean") {
         settings.showCalculation = saved.showCalculation;
@@ -540,7 +648,8 @@
           showFitTest: state.settings.showFitTest,
           showReference: state.settings.showReference,
           showMethod: state.settings.showMethod,
-          fontScale: state.settings.fontScale
+          fontScale: state.settings.fontScale,
+          customTheme: cloneCustomTheme(state.settings.customTheme)
         })
       );
       return true;
@@ -550,6 +659,10 @@
   }
 
   function resolveTheme(choice) {
+    if (choice === "custom") {
+      return "custom";
+    }
+
     if (choice === "system") {
       return systemThemeQuery && systemThemeQuery.matches ? "dark" : "light";
     }
@@ -557,8 +670,19 @@
     return THEMES[choice] ? choice : "light";
   }
 
+  function themeMeta(theme) {
+    if (theme === "custom") {
+      return {
+        scheme: state.settings.customTheme.scheme,
+        color: state.settings.customTheme.bg
+      };
+    }
+
+    return THEMES[theme] || THEMES.light;
+  }
+
   function themeScheme(theme) {
-    return THEMES[theme] ? THEMES[theme].scheme : "light";
+    return themeMeta(theme).scheme;
   }
 
   function handleSystemThemeChange() {
@@ -581,11 +705,12 @@
 
   function applyTheme() {
     var resolved = resolveTheme(state.settings.theme);
-    var scheme = themeScheme(resolved);
-    var theme = THEMES[resolved] || THEMES.light;
+    var theme = themeMeta(resolved);
+    var scheme = theme.scheme;
     state.resolvedTheme = resolved;
     state.resolvedScheme = scheme;
 
+    applyCustomThemeVars(document.documentElement, state.settings.customTheme);
     document.documentElement.setAttribute("data-theme", resolved);
     document.documentElement.setAttribute("data-theme-choice", state.settings.theme);
     document.documentElement.setAttribute("data-theme-scheme", scheme);
@@ -629,7 +754,7 @@
       button.setAttribute("aria-pressed", active ? "true" : "false");
     });
 
-    elements.valueUnit.textContent = state.mode;
+    elements.valueUnit.textContent = MODE_UNITS[state.mode] || state.mode;
     elements.valueInput.setAttribute(
       "aria-label",
       MODE_LABELS[state.mode] || MODE_LABELS.px
@@ -642,6 +767,38 @@
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-pressed", active ? "true" : "false");
     });
+
+    var customTheme = state.settings.customTheme;
+
+    elements.customColorInputs.forEach(function (input) {
+      var key = input.getAttribute("data-custom-color");
+
+      if (isHexColor(customTheme[key])) {
+        input.value = customTheme[key];
+      }
+    });
+
+    elements.customSchemeButtons.forEach(function (button) {
+      var active =
+        button.getAttribute("data-custom-scheme") === customTheme.scheme;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+
+    elements.customThemeEditor.classList.toggle(
+      "is-active",
+      state.settings.theme === "custom"
+    );
+
+    elements.customThemeSwatch.style.setProperty("--sw-bg", customTheme.bg);
+    elements.customThemeSwatch.style.setProperty(
+      "--sw-surface",
+      customTheme.surface
+    );
+    elements.customThemeSwatch.style.setProperty(
+      "--sw-accent",
+      customTheme.accent
+    );
 
     elements.defaultUnitButtons.forEach(function (button) {
       var active = button.getAttribute("data-default-unit") === state.settings.defaultUnit;
@@ -710,6 +867,9 @@
           "1vh = " + converter.formatNumber(design.height / 100, 4) + "px";
       } else if (state.mode === "rem") {
         elements.scaleHint.textContent = "1rem = " + converter.REM_BASE + "px";
+      } else if (state.mode === "percent") {
+        elements.scaleHint.textContent =
+          "1% = " + converter.formatNumber(design.width / 100, 4) + "px";
       } else {
         elements.scaleHint.textContent =
           "@ " +
@@ -721,8 +881,14 @@
     } else {
       elements.ratioLabel.textContent = "—";
       elements.ratioDecimal.textContent = "Check size";
-      elements.scaleHint.textContent =
-        state.mode === "rem" ? "1rem = " + converter.REM_BASE + "px" : "1" + state.mode + " = —";
+
+      if (state.mode === "rem") {
+        elements.scaleHint.textContent = "1rem = " + converter.REM_BASE + "px";
+      } else if (state.mode === "percent") {
+        elements.scaleHint.textContent = "1% = —";
+      } else {
+        elements.scaleHint.textContent = "1" + state.mode + " = —";
+      }
     }
 
     return activePreset;
@@ -877,6 +1043,34 @@
         "vh</span> height term; width term stays <span class=\"math-token\">" +
         converter.formatCoefficient(conversion.vw) +
         "vw</span>.";
+    } else if (conversion.mode === "percent") {
+      elements.valueHelp.textContent =
+        converter.formatCoefficient(conversion.value) +
+        "% of " +
+        formatMeasurement(design.width) +
+        "px = " +
+        converter.formatNumber(conversion.designPx, 4) +
+        "px, mapped to " +
+        converter.formatCoefficient(conversion.vw) +
+        "vw and " +
+        converter.formatCoefficient(conversion.vh) +
+        "vh.";
+      elements.calcText.innerHTML =
+        '<span class="math-token">' +
+        converter.formatCoefficient(conversion.value) +
+        '%</span> × <span class="math-token">' +
+        formatMeasurement(design.width) +
+        'px</span> ÷ 100 = <span class="math-token">' +
+        converter.formatNumber(conversion.designPx, 4) +
+        'px</span>; ÷ <span class="math-token">' +
+        formatMeasurement(design.height) +
+        'px</span> × 100 = <span class="math-accent">' +
+        converter.formatCoefficient(conversion.vh) +
+        "vh</span>; ÷ <span class=\"math-token\">" +
+        formatMeasurement(design.width) +
+        'px</span> × 100 = <span class="math-accent">' +
+        converter.formatCoefficient(conversion.vw) +
+        "vw</span>.";
     } else if (conversion.mode === "vh") {
       elements.valueHelp.textContent =
         "At " +
@@ -957,18 +1151,23 @@
     if (mode === "rem") {
       return "Exact pixel size <span>(" + converter.REM_BASE + "px root)</span>";
     }
+    if (mode === "percent") {
+      return "Exact pixel size <span>(at " + formatMeasurement(design.width) + "px wide)</span>";
+    }
     return "Exact pixel size <span>(design px)</span>";
   }
 
   function renderReference(design, conversion) {
     var mode = state.mode;
+    var unit = MODE_UNITS[mode] || mode;
+    var unitName = mode === "percent" ? "percent" : unit;
     var samples = TABLE_SAMPLES[mode] || TABLE_SAMPLES.vw;
 
     elements.referenceRows.textContent = "";
-    elements.referenceUnitHead.textContent = "Original " + mode;
+    elements.referenceUnitHead.textContent = "Original " + unitName;
     elements.referenceCaption.textContent =
       "Common " +
-      mode +
+      unitName +
       " values, their exact pixel size at the selected design size, and the equivalent min(vh, vw) expression.";
     elements.referenceNote.innerHTML = REFERENCE_NOTES[mode] || REFERENCE_NOTES.vw;
 
@@ -1033,7 +1232,7 @@
       }
 
       var unitCell = document.createElement("td");
-      unitCell.textContent = converter.formatCoefficient(sample) + mode;
+      unitCell.textContent = converter.formatCoefficient(sample) + unit;
 
       var pxCell = document.createElement("td");
       pxCell.textContent = converter.formatNumber(rowConversion.designPx, 4) + "px";
@@ -1428,7 +1627,7 @@
   function setThemeChoice(choice) {
     if (
       state.settings.theme === choice ||
-      (choice !== "system" && !THEMES[choice])
+      (choice !== "system" && choice !== "custom" && !THEMES[choice])
     ) {
       return;
     }
@@ -1437,6 +1636,55 @@
     persistSettings();
     applyTheme();
     updateSettingsUI();
+  }
+
+  function setCustomThemeColor(key, value) {
+    if (CUSTOM_COLOR_KEYS.indexOf(key) === -1 || !isHexColor(value)) {
+      return;
+    }
+
+    var next = value.toLowerCase();
+
+    if (
+      state.settings.customTheme[key] === next &&
+      state.settings.theme === "custom"
+    ) {
+      return;
+    }
+
+    state.settings.customTheme[key] = next;
+    state.settings.theme = "custom";
+    persistSettings();
+    applyTheme();
+    updateSettingsUI();
+  }
+
+  function setCustomThemeScheme(scheme) {
+    if (scheme !== "light" && scheme !== "dark") {
+      return;
+    }
+
+    if (
+      state.settings.customTheme.scheme === scheme &&
+      state.settings.theme === "custom"
+    ) {
+      return;
+    }
+
+    state.settings.customTheme.scheme = scheme;
+    state.settings.theme = "custom";
+    persistSettings();
+    applyTheme();
+    updateSettingsUI();
+  }
+
+  function resetCustomTheme() {
+    state.settings.customTheme = cloneCustomTheme(DEFAULT_CUSTOM_THEME);
+    state.settings.theme = "custom";
+    persistSettings();
+    applyTheme();
+    updateSettingsUI();
+    showToast("Custom theme reset");
   }
 
   function setFontScale(scale) {
@@ -1460,10 +1708,7 @@
   }
 
   function setDefaultUnit(unit) {
-    if (
-      state.settings.defaultUnit === unit ||
-      (unit !== "px" && unit !== "vw" && unit !== "vh" && unit !== "rem")
-    ) {
+    if (state.settings.defaultUnit === unit || !MODE_UNITS[unit]) {
       return;
     }
 
@@ -1507,6 +1752,7 @@
     state.settings.showReference = DEFAULT_SETTINGS.showReference;
     state.settings.showMethod = DEFAULT_SETTINGS.showMethod;
     state.settings.fontScale = DEFAULT_SETTINGS.fontScale;
+    state.settings.customTheme = cloneCustomTheme(DEFAULT_SETTINGS.customTheme);
 
     persistSettings();
     applyTheme();
@@ -1553,8 +1799,12 @@
       return;
     }
 
-    var theme = THEMES[state.resolvedTheme] || THEMES.light;
+    var theme = themeMeta(state.resolvedTheme);
 
+    applyCustomThemeVars(
+      pipDocument.documentElement,
+      state.settings.customTheme
+    );
     pipDocument.documentElement.setAttribute("data-theme", state.resolvedTheme);
     pipDocument.documentElement.setAttribute(
       "data-theme-choice",
@@ -1829,6 +2079,20 @@
         setThemeChoice(button.getAttribute("data-theme-choice"));
       });
     });
+
+    elements.customColorInputs.forEach(function (input) {
+      input.addEventListener("input", function () {
+        setCustomThemeColor(input.getAttribute("data-custom-color"), input.value);
+      });
+    });
+
+    elements.customSchemeButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        setCustomThemeScheme(button.getAttribute("data-custom-scheme"));
+      });
+    });
+
+    elements.resetCustomThemeButton.addEventListener("click", resetCustomTheme);
 
     elements.defaultUnitButtons.forEach(function (button) {
       button.addEventListener("click", function () {
