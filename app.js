@@ -1304,18 +1304,26 @@
       return;
     }
 
+    var expression = state.expression;
+    var ownerDocument = elements.converterPanel.ownerDocument || document;
+    var ownerWindow = ownerDocument.defaultView || window;
+
     try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(state.expression);
+      if (ownerWindow.navigator.clipboard && ownerWindow.isSecureContext) {
+        try {
+          await ownerWindow.navigator.clipboard.writeText(expression);
+        } catch (error) {
+          fallbackCopy(expression, ownerDocument);
+        }
       } else {
-        fallbackCopy(state.expression);
+        fallbackCopy(expression, ownerDocument);
       }
 
       window.clearTimeout(state.copyTimer);
       elements.copyButton.classList.add("is-copied");
       elements.copyButtonText.textContent = "Copied";
       elements.copyButton.setAttribute("aria-label", "CSS value copied");
-      showToast("Copied " + state.expression);
+      showToast("Copied " + expression);
 
       state.copyTimer = window.setTimeout(resetCopyButton, 1800);
     } catch (error) {
@@ -1323,17 +1331,19 @@
     }
   }
 
-  function fallbackCopy(text) {
-    var textarea = document.createElement("textarea");
+  function fallbackCopy(text, targetDocument) {
+    var doc = targetDocument || document;
+    var body = doc.body || doc.documentElement;
+    var textarea = doc.createElement("textarea");
     textarea.value = text;
     textarea.setAttribute("readonly", "");
     textarea.style.position = "fixed";
     textarea.style.top = "-9999px";
     textarea.style.opacity = "0";
-    document.body.appendChild(textarea);
+    body.appendChild(textarea);
     textarea.select();
 
-    var copied = document.execCommand("copy");
+    var copied = doc.execCommand("copy");
     textarea.remove();
 
     if (!copied) {
